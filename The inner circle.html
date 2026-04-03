@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Inner Circle — Interactive Power Network</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Cinzel:wght@400;600&family=IM+Fell+English:ital@0;1&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0a0806;--gold:#c9a84c;--gl:#e8cc7a;--gd:#7a6530;
+  --text:#f0e6c8;--tdim:#9a8a6a;
+  --green:#4aaa70;--blue:#7aadcc;--red:#cc7a7a;
+  --panel-bg:rgba(8,6,4,0.97);
+}
+body{background:var(--bg);font-family:'Cinzel',serif;color:var(--text);overflow:hidden;cursor:grab;user-select:none;width:100vw;height:100vh;}
+body.dragging{cursor:grabbing;}
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");pointer-events:none;z-index:1000;opacity:0.35;}
+body::after{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at center,transparent 35%,rgba(0,0,0,0.82) 100%);pointer-events:none;z-index:999;}
+
+/* HEADER */
+#hdr{position:fixed;top:0;left:0;right:0;z-index:300;padding:16px 28px;background:linear-gradient(to bottom,rgba(8,6,4,0.98) 65%,transparent);display:flex;align-items:center;justify-content:space-between;}
+#hdr h1{font-family:'Cinzel Decorative',serif;font-size:1.1rem;color:var(--gold);letter-spacing:.15em;text-shadow:0 0 18px rgba(201,168,76,.5);}
+#hdr p{font-family:'IM Fell English',serif;font-style:italic;font-size:.85rem;color:var(--tdim);}
+#ctrls{display:flex;gap:8px;}
+.cb{background:rgba(201,168,76,.1);border:1px solid var(--gd);color:var(--gold);font-family:'Cinzel',serif;font-size:.75rem;letter-spacing:.1em;padding:6px 14px;cursor:pointer;transition:all .2s;}
+.cb:hover{background:rgba(201,168,76,.25);border-color:var(--gold);}
+
+/* LEGEND */
+#leg{position:fixed;bottom:20px;left:20px;z-index:300;background:rgba(8,6,4,.93);border:1px solid var(--gd);padding:14px 18px;min-width:220px;}
+#leg h3{font-size:.68rem;letter-spacing:.2em;color:var(--gd);margin-bottom:10px;text-transform:uppercase;}
+.li{display:flex;align-items:center;gap:9px;margin-bottom:7px;font-size:.72rem;color:var(--tdim);font-family:'IM Fell English',serif;}
+.ld{width:12px;height:12px;flex-shrink:0;border:1px solid rgba(255,255,255,.15);}
+.lsep{border-top:1px solid #1a1510;margin:8px 0;}
+#hint{position:fixed;bottom:20px;right:20px;z-index:300;font-family:'IM Fell English',serif;font-style:italic;font-size:.78rem;color:var(--tdim);opacity:.6;text-align:right;line-height:1.7;}
+
+/* CANVAS */
+#cc{position:fixed;inset:0;overflow:hidden;}
+#world{position:absolute;transform-origin:0 0;will-change:transform;}
+svg#sv{position:absolute;top:0;left:0;pointer-events:none;overflow:visible;}
+
+/* NODES */
+.node{position:absolute;transform:translate(-50%,-50%);cursor:pointer;transition:filter .18s;}
+.node:hover{filter:brightness(1.4);}
+
+/* society */
+.ns .inn{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:50%;border:2px solid var(--gold);box-shadow:0 0 28px rgba(201,168,76,.38),inset 0 0 18px rgba(0,0,0,.6);transition:box-shadow .25s;}
+.ns.sel .inn,.ns.hi .inn{border-color:var(--gl);box-shadow:0 0 55px rgba(201,168,76,.85),inset 0 0 18px rgba(0,0,0,.5)!important;}
+.ns .ico{font-size:1.9rem;line-height:1;transition:font-size .2s;}
+.ns .lbl{font-family:'Cinzel Decorative',serif;font-size:.68rem;color:var(--gl);text-align:center;letter-spacing:.07em;margin-top:4px;padding:0 7px;line-height:1.3;text-shadow:0 1px 4px rgba(0,0,0,.8);transition:font-size .2s;}
+.ns .sub{font-family:'IM Fell English',serif;font-style:italic;font-size:.58rem;color:var(--gd);text-align:center;padding:0 7px;line-height:1.2;transition:font-size .2s;}
+.ns.sel .lbl,.ns.hi .lbl{font-size:.9rem;}
+.ns.sel .sub,.ns.hi .sub{font-size:.72rem;}
+.ns.sel .ico,.ns.hi .ico{font-size:2.4rem;}
+
+/* university */
+.nu .inn{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:5px;border:1.5px solid var(--green);box-shadow:0 0 18px rgba(74,170,112,.25),inset 0 0 12px rgba(0,0,0,.7);background:radial-gradient(circle at 40% 30%,#0d271acc,#06120966);transition:box-shadow .25s;position:relative;}
+.nu .inn::before{content:'◈';position:absolute;top:-9px;left:50%;transform:translateX(-50%);font-size:.7rem;color:var(--green);opacity:.8;}
+.nu.sel .inn,.nu.hi .inn{border-color:#7adda0;box-shadow:0 0 36px rgba(74,170,112,.55),inset 0 0 12px rgba(0,0,0,.7)!important;}
+.nu .ico{font-size:1.3rem;line-height:1;opacity:.9;transition:font-size .2s;}
+.nu .lbl{font-family:'Cinzel',serif;font-size:.65rem;font-weight:600;color:#7adda0;text-align:center;letter-spacing:.07em;margin-top:4px;padding:0 7px;line-height:1.3;transition:font-size .2s;}
+.nu .sub{font-family:'IM Fell English',serif;font-style:italic;font-size:.56rem;color:#3a7a50;text-align:center;padding:0 7px;line-height:1.2;transition:font-size .2s;}
+.nu.sel .lbl,.nu.hi .lbl{font-size:.82rem;}
+.nu.sel .sub,.nu.hi .sub{font-size:.68rem;}
+.nu.sel .ico,.nu.hi .ico{font-size:1.7rem;}
+
+/* person */
+.np .inn{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:9px 13px;position:relative;min-width:96px;}
+.np .inn::before{content:'';position:absolute;inset:0;border:1px solid;opacity:.65;transition:box-shadow .2s;}
+.np.president .inn::before{border-color:var(--gold);}
+.np.official  .inn::before{border-color:var(--blue);}
+.np.intel     .inn::before{border-color:var(--red);}
+.np.sel .inn::before,.np.hi .inn::before{opacity:1!important;box-shadow:0 0 12px currentColor;}
+.np.sel,.np.hi{filter:brightness(1.5);}
+.np.president.sel .inn::before,.np.president.hi .inn::before{border-color:var(--gl);box-shadow:0 0 14px var(--gl);}
+.np.official.sel  .inn::before,.np.official.hi  .inn::before{box-shadow:0 0 14px var(--blue);}
+.np.intel.sel     .inn::before,.np.intel.hi     .inn::before{box-shadow:0 0 14px var(--red);}
+.np .nm{font-size:.72rem;font-weight:600;letter-spacing:.05em;line-height:1.3;transition:font-size .2s;}
+.np.president .nm{color:var(--gl);}
+.np.official  .nm{color:#a8d4ee;}
+.np.intel     .nm{color:#ee9a9a;}
+.np .rl{font-family:'IM Fell English',serif;font-style:italic;font-size:.6rem;color:var(--tdim);margin-top:3px;line-height:1.2;transition:font-size .2s;}
+.np .yr{font-size:.54rem;color:var(--gd);margin-top:2px;transition:font-size .2s;}
+.np.president .inn::after{content:'◆';position:absolute;top:-6px;left:50%;transform:translateX(-50%);font-size:.52rem;color:var(--gold);}
+/* selected / highlighted person: bump font */
+.np.sel .nm,.np.hi .nm{font-size:.92rem;}
+.np.sel .rl,.np.hi .rl{font-size:.76rem;}
+.np.sel .yr,.np.hi .yr{font-size:.66rem;}
+.np.sel .inn,.np.hi .inn{padding:11px 16px;}
+
+/* dim unselected */
+.dimmed{opacity:.2!important;filter:brightness(.5)!important;}
+
+/* ─── CENTRAL BANK NODE ─── */
+.nb .inn{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:4px;border:1.5px solid #a070cc;box-shadow:0 0 20px rgba(160,112,204,.3),inset 0 0 14px rgba(0,0,0,.7);background:radial-gradient(circle at 40% 30%,#1a0a2acc,#0a050f88);transition:box-shadow .25s;position:relative;transform:rotate(45deg);}
+.nb .inn-inner{transform:rotate(-45deg);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 10px;}
+.nb.sel .inn,.nb.hi .inn{border-color:#cc99ff;box-shadow:0 0 40px rgba(160,112,204,.65),inset 0 0 14px rgba(0,0,0,.6)!important;}
+.nb .ico{font-size:1.3rem;line-height:1;transition:font-size .2s;}
+.nb .lbl{font-family:'Cinzel',serif;font-size:.62rem;font-weight:600;color:#cc99ff;text-align:center;letter-spacing:.06em;margin-top:4px;line-height:1.3;transition:font-size .2s;}
+.nb .sub{font-family:'IM Fell English',serif;font-style:italic;font-size:.5rem;color:#7a50aa;text-align:center;line-height:1.2;transition:font-size .2s;}
+.nb.sel .lbl,.nb.hi .lbl{font-size:.8rem;}
+.nb.sel .sub,.nb.hi .sub{font-size:.65rem;}
+.nb.sel .ico,.nb.hi .ico{font-size:1.7rem;}
+
+/* ─── DETAIL PANEL ─── */
+#panel{
+  position:fixed;right:0;top:0;bottom:0;width:560px;
+  background:var(--panel-bg);
+  border-left:1px solid var(--gd);
+  z-index:400;
+  transform:translateX(100%);
+  transition:transform .35s cubic-bezier(.4,0,.2,1);
+  display:flex;flex-direction:column;
+  overflow:hidden;
+}
+#panel.open{transform:translateX(0);}
+#panel-close{
+  position:absolute;top:16px;left:16px;
+  background:rgba(201,168,76,.12);border:1px solid var(--gd);
+  color:var(--gold);font-size:1rem;letter-spacing:.1em;
+  padding:8px 16px;cursor:pointer;font-family:'Cinzel',serif;
+  transition:all .2s;z-index:10;
+}
+#panel-close:hover{background:rgba(201,168,76,.28);}
+#panel-scroll{flex:1;overflow-y:auto;padding:70px 28px 28px;}
+#panel-scroll::-webkit-scrollbar{width:6px;}
+#panel-scroll::-webkit-scrollbar-track{background:transparent;}
+#panel-scroll::-webkit-scrollbar-thumb{background:var(--gd);border-radius:3px;}
+
+.p-tag{display:inline-block;font-family:'Cinzel',serif;font-size:1.4rem;letter-spacing:.12em;padding:6px 16px;border:1px solid;margin-bottom:18px;text-transform:uppercase;}
+.p-tag.society{color:var(--gold);border-color:var(--gold);}
+.p-tag.university{color:var(--green);border-color:var(--green);}
+.p-tag.president{color:var(--gl);border-color:var(--gl);}
+.p-tag.official{color:var(--blue);border-color:var(--blue);}
+.p-tag.intel{color:var(--red);border-color:var(--red);}
+.p-tag.bank{color:#d4a0ff;border-color:#d4a0ff;}
+
+.p-name{font-family:'Cinzel Decorative',serif;font-size:1.9rem;color:var(--gl);line-height:1.3;margin-bottom:8px;letter-spacing:.05em;}
+.p-role{font-family:'IM Fell English',serif;font-style:italic;font-size:1.4rem;color:var(--tdim);margin-bottom:20px;}
+
+.p-section{margin-bottom:22px;}
+.p-section-title{font-size:1.1rem;letter-spacing:.18em;color:var(--gd);text-transform:uppercase;margin-bottom:10px;border-bottom:1px solid #2a2015;padding-bottom:6px;}
+.p-body{font-family:'IM Fell English',serif;font-style:italic;font-size:1.25rem;color:var(--tdim);line-height:1.75;}
+.p-fact{display:flex;gap:12px;margin-bottom:14px;font-family:'IM Fell English',serif;font-size:1.15rem;color:var(--tdim);line-height:1.65;}
+.p-fact::before{content:'◆';color:var(--gd);font-size:.8rem;flex-shrink:0;margin-top:5px;}
+.p-quote{border-left:3px solid var(--gd);padding-left:16px;margin:16px 0;font-family:'IM Fell English',serif;font-style:italic;font-size:1.15rem;color:#9a8a5a;line-height:1.75;}
+
+.p-conn-title{font-size:1.1rem;letter-spacing:.18em;color:var(--gd);text-transform:uppercase;margin-bottom:12px;border-bottom:1px solid #2a2015;padding-bottom:6px;margin-top:24px;}
+.conn-list{display:flex;flex-direction:column;gap:10px;}
+.conn-item{
+  padding:12px 15px;border:1px solid #1a1510;
+  cursor:pointer;transition:all .2s;
+  display:flex;align-items:flex-start;gap:14px;
+}
+.conn-item:hover{border-color:var(--gd);background:rgba(201,168,76,.06);}
+.conn-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0;margin-top:5px;}
+.conn-name{font-size:1.1rem;font-weight:600;color:var(--gl);line-height:1.3;}
+.conn-note{font-family:'IM Fell English',serif;font-style:italic;font-size:1rem;color:var(--tdim);line-height:1.5;margin-top:4px;}
+</style>
+</head>
+<body>
+<div id="hdr">
+  <div><h1>⊕ The Inner Circle</h1><p>Secret Societies · Universities · Power Networks — Click any node to explore</p></div>
+  <div id="ctrls">
+    <button class="cb" onclick="clearSel()">✕ CLEAR</button>
+    <button class="cb" onclick="resetView()">⌖ RESET</button>
+    <button class="cb" onclick="zoomIn()">+ ZOOM</button>
+    <button class="cb" onclick="zoomOut()">− ZOOM</button>
+  </div>
+</div>
+<div id="cc"><div id="world"><svg id="sv"></svg><div id="nd"></div></div></div>
+<div id="leg">
+  <h3>Node Types</h3>
+  <div class="li"><div class="ld" style="background:var(--gold);border-radius:50%"></div>Secret Society</div>
+  <div class="li"><div class="ld" style="background:var(--green);border-radius:3px"></div>University / Feeder</div>
+  <div class="li"><div class="ld" style="background:var(--gold);border-radius:0"></div>U.S. President</div>
+  <div class="li"><div class="ld" style="background:var(--blue);border-radius:0"></div>Gov. Official</div>
+  <div class="li"><div class="ld" style="background:var(--red);border-radius:0"></div>Intelligence</div>
+  <div class="li"><div class="ld" style="background:#a070cc;border-radius:0;transform:rotate(45deg)"></div>Central Bank</div>
+  <div class="lsep"></div>
+  <div class="li" style="font-style:italic;font-size:.58rem;color:#5a4a2a;">Click any node to explore connections</div>
+</div>
+<div id="hint">Drag to pan · Scroll to zoom<br>Click to reveal deep notes</div>
+
+<div id="panel">
+  <button id="panel-close" onclick="clearSel()">✕ CLOSE</button>
+  <div id="panel-scroll"></div>
+</div>
+
+<script>
+const W=3800,H=2600;
+
+// ── CENTRAL BANKS ─────────────────────────────────────────────────────────
+const banks=[
+  {id:'fed',type:'bank',label:'Federal Reserve',sub:'Est. 1913 · Washington D.C.',ico:'💵',color:'#1a0a2a',x:750,y:1900,w:160,h:130,
+   socs:['cfr','bilderberg','trilateral'],people:['greenspan','volcker','bernanke_implied'],
+   notes:{
+     summary:'The U.S. central bank, created by the Federal Reserve Act signed by President Woodrow Wilson on December 23, 1913. Its true origin lies in a secret 9-day meeting at Jekyll Island, Georgia in November 1910, where representatives of the Morgan, Rockefeller, and Kuhn Loeb banking dynasties drafted what became the Federal Reserve Act. It is technically a private institution whose shareholders are member commercial banks.',
+     facts:['The Jekyll Island meeting (Nov 1910) was so secret the six attendees traveled under assumed first names only, with a cover story of a duck-hunting trip. The meeting was not publicly admitted until the 1930s',
+            'Attendees represented roughly one-quarter of the entire world\'s wealth: Nelson Aldrich (Rockefeller kinsman), Paul Warburg (Kuhn Loeb), Henry Davison (JP Morgan partner), Frank Vanderlip (Rockefeller\'s National City Bank), Charles Norton (Morgan\'s First National Bank), and A. Piatt Andrew (Treasury)',
+            'Paul Warburg of Kuhn, Loeb & Co. is credited as the primary intellectual architect of the Fed\'s structure. His key tactic: disguise central control as "decentralization" through 12 regional banks to make it politically palatable',
+            'Col. Edward House — Wilson\'s closest adviser and co-founder of the CFR — helped ensure the Federal Reserve Act passed Congress. The Schiff, Warburg, Rockefeller, and Morgan interests were all personally represented at Jekyll Island',
+            'Every Federal Reserve chairman from William McChesney Martin through Greenspan, Volcker, and Bernanke was a CFR member',
+            'The Fed is legally exempt from Congressional audit of its monetary policy decisions. The Federal Reserve Banks are private corporations whose stock is held by member commercial banks',
+            'The Federal Reserve\'s founding effectively transferred the power to create money from the U.S. Treasury to a private banking cartel — a shift President Lincoln had tried to prevent by issuing Greenbacks directly from the Treasury during the Civil War'],
+     quote:'"I am a most unhappy man. I have unwittingly ruined my country. A great industrial nation is controlled by its system of credit. Our system of credit is concentrated. The growth of the nation, therefore, and all our activities are in the hands of a few men." — Woodrow Wilson, reportedly reflecting on signing the Federal Reserve Act'
+   }},
+  {id:'bis',type:'bank',label:'Bank for International Settlements',sub:'Est. 1930 · Basel, Switzerland',ico:'🏦',color:'#0a0a2a',x:1450,y:1950,w:170,h:130,
+   socs:['bilderberg','cfr'],people:['volcker','greenspan'],
+   notes:{
+     summary:'The BIS is the world\'s oldest and most secretive international financial institution — the central bank of central banks. Founded in 1930 ostensibly to handle German WWI reparations, it operates under Swiss law but is legally immune from Swiss jurisdiction. No government can touch its assets. Its bi-monthly meetings in Basel bring together the world\'s most powerful central bankers in total secrecy.',
+     facts:['Created by the governors of the Bank of England (Montagu Norman) and the German Reichsbank (Hjalmar Schacht) — who described it as "my bank." Its founding members included central banks of France, Germany, Italy, Belgium, Great Britain, Japan, and the U.S.',
+            'During WWII, the BIS continued operating and accepted looted Nazi gold — maintaining accounts for both Allied and Axis powers simultaneously while their soldiers killed each other. Five BIS directors were later tried for war crimes',
+            'Its assets are legally beyond the reach of any government. Swiss authorities have zero jurisdiction over its premises or property. It operates with full diplomatic immunity — the equivalent of a foreign embassy but for bankers',
+            'Every two months, governors of roughly 60 central banks meet in Basel for the Global Economy Meeting. Their discussions are completely off the record — not even an agenda is published. These meetings effectively set the direction of global monetary policy',
+            'The BIS hosts the Basel Committee on Banking Supervision, which sets capital requirements for all commercial banks globally through Basel I, II, and III accords — rules that govern trillions in banking assets worldwide',
+            'Alexander Lamfalussy, BIS general manager 1985–1993, set up the European Monetary Institute that became the European Central Bank — making the BIS the institutional parent of the ECB',
+            'The BIS has around 140 customers (almost all central banks) and made tax-free profits of over $1 billion annually. Its total balance sheet exceeds $1 trillion'],
+     quote:'"The BIS is the most important bank you\'ve never heard of. For decades it has stood at the center of a global network of money, power, and covert global influence." — Adam LeBor, Tower of Basel (2013)'
+   }},
+  {id:'boe',type:'bank',label:'Bank of England',sub:'Est. 1694 · London, UK',ico:'🏛',color:'#1a0a0a',x:2200,y:1750,w:155,h:130,
+   socs:['bilderberg','cfr'],people:['j_roth'],
+   notes:{
+     summary:'The world\'s second oldest central bank (after Sweden\'s Riksbank), founded 1694 to finance King William III\'s war against France. For centuries it was privately owned by City of London banking families including the Rothschilds. Nationalized in 1946. Co-created the BIS in 1930 with the German Reichsbank. Its governor\'s "eyebrow" policy — signaling displeasure — once moved global markets without a word.',
+     facts:['Founded by Scottish banker William Paterson in 1694. The original £1.2 million in capital came from 1,268 subscribers including Puritan merchants and City of London banking families',
+            'Governor Montagu Norman (1920–1944) co-created the BIS with Germany\'s Hjalmar Schacht. Norman was close friends with Schacht throughout the 1930s — a relationship that raised postwar questions about British banking\'s relationship with Nazi finance',
+            'The Rothschild family maintained intimate connections to the Bank of England throughout the 19th and early 20th centuries. Nathan Mayer Rothschild\'s early knowledge of Wellington\'s Waterloo victory (via courier) reportedly allowed him to profit enormously on the bond market before the news became public',
+            'The City of London — the "Square Mile" — operates as a state within a state, with its own government, police force, and ancient privileges that predate Parliament. The Bank of England sits within this uniquely sovereign financial enclave',
+            'Nationalized by the Attlee government in 1946, but critics argue the same banking families retained de facto influence through their roles on the Court of Directors and through interlocking relationships with the Treasury',
+            'Its governor\'s "eyebrow" — an imperious look across the table at a City banker seeking unapproved credit — was reportedly sufficient to deny loans without a word spoken. This informal power epitomized how the Bank operated for centuries'],
+     quote:'"The Bank of England is the temple of which the high priests are the City of London bankers." — former Governor Montagu Norman, paraphrased from multiple sources'
+   }},
+  {id:'ecb',type:'bank',label:'European Central Bank',sub:'Est. 1998 · Frankfurt, Germany',ico:'€',color:'#0a1a0a',x:1900,y:1850,w:155,h:130,
+   socs:['bilderberg','trilateral'],people:['greenspan'],
+   notes:{
+     summary:'The ECB was created by the Maastricht Treaty (1992) and began operations in 1998, replacing the European Monetary Institute. Its institutional lineage traces directly to the BIS — Alexander Lamfalussy, BIS general manager, set up its precursor. The ECB controls monetary policy for 20 eurozone nations, with no democratic accountability to any electorate.',
+     facts:['Grew directly from the BIS: Alexander Lamfalussy (BIS GM 1985–93) created the European Monetary Institute which became the ECB. The institutional DNA of central bank secrecy transferred intact',
+            'Mario Draghi (ECB president 2011–2019) was previously a Goldman Sachs vice chairman (2002–2005) — the same Goldman Sachs that helped Greece hide its debt to qualify for the eurozone using complex derivatives',
+            'Draghi\'s "whatever it takes" speech (July 2012) — promising unlimited bond purchases — single-handedly saved the eurozone from collapse without any vote by any elected body',
+            'Christine Lagarde (ECB president 2019–present) was previously Managing Director of the IMF and French Finance Minister. She was convicted of negligence by a French court in 2016 (no penalty imposed) over a state payout while Finance Minister',
+            'The ECB\'s governing council — 26 unelected central bankers — sets interest rates for 340 million Europeans with zero electoral accountability. This democratic deficit was a central argument of Brexit campaigners',
+            'The BIS hosts the ECB\'s secretariat for the Committee of European Banking Supervisors, completing the institutional circle between Basel and Frankfurt'],
+     quote:'"Within our mandate, the ECB is ready to do whatever it takes to preserve the euro. And believe me, it will be enough." — Mario Draghi, July 2012 (the speech that saved the eurozone)'
+   }},
+  {id:'ny_fed',type:'bank',label:'NY Federal Reserve',sub:'Est. 1914 · New York City',ico:'🗽',color:'#0a1a1a',x:500,y:1800,w:150,h:130,
+   socs:['cfr','skull_bones'],people:['greenspan','volcker','bush_hw'],
+   notes:{
+     summary:'The most powerful of the 12 Federal Reserve regional banks. The New York Fed is where the real monetary power of the Federal Reserve System is concentrated: it executes open market operations (buying and selling U.S. Treasuries), manages the U.S. gold reserve (the world\'s largest), and supervises the biggest Wall Street banks. Its president has a permanent vote on the Federal Open Market Committee.',
+     facts:['Holds roughly 6,000 tons of gold belonging to over 36 foreign governments and international organizations — the largest accumulation of gold in one place on Earth, stored in a vault 50 feet below Manhattan bedrock',
+            'Benjamin Strong, the NY Fed\'s first president (1914–1928), was the dominant force in Federal Reserve policy and coordinated closely with Montagu Norman at the Bank of England — effectively running transatlantic monetary policy as a private partnership between two men',
+            'Strong\'s low-interest-rate policy in the 1920s, coordinated with Norman, is credited by Milton Friedman and others as a key cause of the speculative bubble that led to the 1929 crash and Great Depression',
+            'The NY Fed\'s Fedwire system processes over $4 trillion in transactions daily — more money than the annual GDP of Germany',
+            'Timothy Geithner (NY Fed president 2003–2009, then Treasury Secretary) was a CFR member who coordinated the 2008 bailouts from the NY Fed before moving to Treasury. Critics noted he had no formal economics degree',
+            'The NY Fed\'s Board of Directors has historically included executives from JPMorgan Chase, Goldman Sachs, and Citigroup — the very banks it supervises, creating a structural conflict of interest'],
+     quote:'"The Federal Reserve Bank of New York is the operating arm of the Federal Reserve System. It is the most powerful financial institution in the world." — G. Edward Griffin, The Creature from Jekyll Island'
+   }},
+  {id:'jekyll',type:'bank',label:'Jekyll Island Meeting',sub:'Nov. 1910 · Georgia, USA',ico:'🏝',color:'#2a1500',x:200,y:1650,w:150,h:130,
+   socs:['cfr'],people:['rockefeller'],
+   notes:{
+     summary:'The secret 9-day meeting in November 1910 that created the blueprint for the Federal Reserve System. Six men traveled under code names (using first names only) on a private railcar from New Jersey to Jekyll Island, Georgia, under the cover story of a duck-hunting trip. The meeting was not publicly admitted until the 1930s. The draft they produced became, with minor changes, the Federal Reserve Act of 1913.',
+     facts:['Attendees: Senator Nelson Aldrich (Rockefeller kinsman), Paul Warburg (Kuhn Loeb & Co.), Henry Davison (JP Morgan senior partner), Frank Vanderlip (Rockefeller\'s National City Bank president), Charles Norton (Morgan\'s First National Bank president), A. Piatt Andrew (Assistant Treasury Secretary)',
+            'The Jekyll Island Club was described in 1904 as "the richest, the most exclusive, the most inaccessible club in the world." J.P. Morgan was a co-owner. One-sixth of the total wealth of the world was represented by its members',
+            'Frank Vanderlip later wrote: "I was as secretive — indeed, as furtive — as any conspirator... Discovery, we knew, simply must not happen, or else all our time and effort would be wasted"',
+            'Paul Warburg\'s key strategic insight: Americans would never accept a central bank. Solution — disguise it. Create 12 regional "Federal Reserve Banks" to appear decentralized while keeping real control centralized in New York',
+            'The resulting Federal Reserve Act transferred the power of money creation from the U.S. government to a private banking consortium. As Congressman Charles Lindbergh Sr. said after the vote: "This Act establishes the most gigantic trust on earth"',
+            'Edward House — Wilson\'s intimate adviser and later CFR co-founder — ensured the legislation passed. The Schiff, Warburg, Rockefeller, and Morgan interests were all represented at Jekyll Island and in the lobbying campaign that followed'],
+     quote:'"Despite my views about the value to society of greater publicity for the affairs of corporations, there was an occasion near the close of 1910, when I was as secretive — indeed, as furtive — as any conspirator." — Frank Vanderlip, Saturday Evening Post, 1935'
+   }},
+];
+
+
+// ── DATA ─────────────────────────────────────────────────────────────────────
+const societies=[
+  {id:'skull_bones',type:'society',label:'Skull & Bones',sub:'Est. 1832 · Yale University',ico:'💀',color:'#1a1a40',x:1500,y:750,r:90,
+   notes:{
+     summary:'Yale\'s oldest and most powerful secret society. Founded 1832 by William Huntington Russell and Alphonso Taft, it selects exactly 15 seniors annually — called "Bonesmen." Its windowless brownstone headquarters on High Street is known as "The Tomb."',
+     facts:['Members are assigned ritual nicknames: G.H.W. Bush was "Magog," McGeorge Bundy was "Odin," Averell Harriman was "Thor," Henry Luce was "Baal"',
+            'The 2004 presidential election was the only time two Bonesmen — George W. Bush and John Kerry — ran against each other. Both refused to discuss it publicly',
+            'Yale was so deeply linked to the CIA that "from Yale\'s class of 1943 alone, at least 42 young men entered the intelligence services" (historian Robin Winks)',
+            'Skull and Bones was effectively the foundation of the OSS (WWII spy agency), predecessor to the CIA. Yale\'s drinking song became the OSS\'s unofficial anthem',
+            'The society owns Deer Island, a 40-acre retreat on the St. Lawrence River, where new initiates spend a week bonding with senior members',
+            'Prescott Bush allegedly exhumed Geronimo\'s skull from Fort Sill, Oklahoma in 1918. Geronimo\'s descendants sued in 2009; the case was dismissed on technical grounds'],
+     quote:'"It\'s so secret we can\'t talk about it." — George W. Bush, when asked about Skull & Bones on Meet the Press'
+   }},
+  {id:'bohemian',type:'society',label:'Bohemian Club',sub:'Est. 1872 · San Francisco',ico:'🦉',color:'#3a1a0a',x:480,y:760,r:85,
+   notes:{
+     summary:'Elite men\'s club founded by San Francisco journalists and artists, gradually taken over by politicians, executives, and bankers. Its annual 2-week "encampment" at Bohemian Grove in Monte Rio, CA draws 2,000+ of the world\'s most powerful men.',
+     facts:['The opening ceremony — "Cremation of Care" — features hooded robed figures burning an effigy before a 40-foot stone owl. Walter Cronkite\'s voice was used as "The Owl" for decades',
+            'In 1950, Eisenhower and Nixon first met each other at Bohemian Grove as guests of Herbert Hoover at Cave Man Camp — a meeting that shaped the next 25 years of American politics',
+            'The Manhattan Project was secretly discussed at the Grove in 1942, linking the site to the most consequential weapons program in history',
+            'Nixon privately called the Grove "the most faggy goddamned thing you could ever imagine" in White House tapes — yet attended for decades, describing it as where "anybody can be President, but very few can become President of the Bohemian Club"',
+            'Reagan\'s camp correspondence shows Edwin Meese wrote the Grove was "well spent... a chance to do a little politicking." Reagan reportedly agreed to run for California Governor at the Grove in 1967',
+            'In 2023, ProPublica revealed Supreme Court Justice Clarence Thomas had attended the Grove for decades as guest of Harlan Crow, the same donor at the center of Thomas\'s ethics scandal'],
+     quote:'"Anybody can be President of the United States, but very few can ever have any hope of becoming President of the Bohemian Club." — Richard Nixon, 1972'
+   }},
+  {id:'cfr',type:'society',label:'Council on Foreign Relations',sub:'Est. 1921 · New York City',ico:'🌐',color:'#0a1a2a',x:1000,y:300,r:95,
+   notes:{
+     summary:'Founded in 1921 from post-WWI dinner clubs of bankers, lawyers, and diplomats. The CFR is widely regarded as the most influential private foreign policy organization in the United States, with a membership of ~5,000 drawn from government, business, academia, and media.',
+     facts:['During the Kennedy administration, 51% of top foreign policy posts were held by CFR members. Under LBJ it peaked at 57%',
+            'Of 502 government officials surveyed 1945–1972, more than half were CFR members',
+            'David Rockefeller served as CFR chairman and admitted in his 2002 memoir to working with others toward a "world government," writing he was "proud" to be accused of it',
+            'The CFR\'s journal Foreign Affairs published George Kennan\'s anonymous 1947 "containment" article — the single most influential foreign policy document of the Cold War era, shaping seven presidencies',
+            'Think Tank Watch counted more than 90 CFR members or personnel who entered the Obama Administration alone',
+            'Hillary Clinton joked at the 2009 CFR opening of its D.C. office: "I am delighted to be here in these new headquarters. I have been often to, I guess, the mothership in New York City, but it\'s good to have an outpost of the Council right here down the street from the State Department. We get a lot of advice from the Council, so this will mean I won\'t have as far to go to be told what to do."'],
+     quote:'"Every person of influence in foreign affairs in the U.S., including presidents, had been members of the CFR." — Thomas Dye, political scientist, 1990'
+   }},
+  {id:'bilderberg',type:'society',label:'Bilderberg Group',sub:'Est. 1954 · Netherlands',ico:'🏛',color:'#0a1a0a',x:2100,y:420,r:88,
+   notes:{
+     summary:'Annual conference of approximately 120–150 Western political and business leaders, held at rotating luxury hotels. Founded in 1954 by Prince Bernhard of the Netherlands. No press, no resolutions, no minutes published. The official motto: "off the record."',
+     facts:['Attendance is by invitation only. The steering committee controls who is invited and has historically drawn from CFR, Trilateral Commission, and major investment banks',
+            'In 1991, Bill Clinton attended a Bilderberg conference in Baden-Baden. Within months he announced his presidential run — fueling speculation about vetting processes',
+            'David Rockefeller described the Bilderberg as a means to create "a more integrated global political and economic structure — one world, if you will" in his 2002 memoir',
+            'The group takes its name from Hotel de Bilderberg in Oosterbeek, Netherlands, where the first meeting was held',
+            'Attendees have ranged from Henry Kissinger and Dick Cheney to Bill Gates, Jeff Bezos, and Mark Zuckerberg in more recent years',
+            'No official transcripts exist. The only accounts come from leaks, attendee memoirs, and rare press statements. Journalists who have covered it describe intense security including blocked roads, anti-drone measures, and plainclothes security forces'],
+     quote:'"We are grateful to The Washington Post, The New York Times, Time magazine and other great publications whose directors have attended our meetings and respected their promises of discretion." — David Rockefeller, Bilderberg, 1991 (attribution disputed)'
+   }},
+  {id:'trilateral',type:'society',label:'Trilateral Commission',sub:'Est. 1973 · David Rockefeller',ico:'△',color:'#0a1a2a',x:500,y:1380,r:82,
+   notes:{
+     summary:'Founded in 1973 by David Rockefeller and Zbigniew Brzezinski to institutionalize cooperation between North American, European, and Japanese elites. Rockefeller recruited Jimmy Carter as a founding member — Carter then stacked his entire cabinet with Trilateral members.',
+     facts:['When Carter won the 1976 election, critics called it a "Trilateral takeover": VP Mondale, Sec. State Vance, NSA Brzezinski, Treasury Sec. Blumenthal, Defense Sec. Brown, and UN Ambassador Young were all members',
+            'Brzezinski explicitly stated the Commission\'s purpose was to manage "the controlled disintegration of the world economy" and create a framework for global governance',
+            'The Commission was criticized from both left (as corporate globalism) and right (Pat Robertson called it a conspiracy for a New World Order)',
+            'Members overlap heavily with CFR and Bilderberg — Kissinger, Rockefeller, Volcker, and dozens of others sit on all three',
+            'The Trilateral Commission publishes "Triangle Papers" — policy recommendations that have a track record of becoming U.S. foreign policy within 5–10 years of publication'],
+     quote:'"The Commission\'s purpose is to foster closer cooperation among North America, Western Europe, and Japan." — Official mission statement, 1973'
+   }},
+  {id:'freemason',type:'society',label:'Freemasonry',sub:'Est. ~1717 · Grand Lodge England',ico:'⊕',color:'#2a1a00',x:1480,y:1500,r:92,
+   notes:{
+     summary:'Fraternal organization with roots in medieval stonemason guilds. Officially formalized with the founding of the Grand Lodge of England in 1717. At least 14 U.S. presidents were Freemasons. Organized in local "lodges" with degree-based initiation (Entered Apprentice, Fellowcraft, Master Mason) and ascending Scottish Rite degrees up to the 33rd.',
+     facts:['George Washington laid the Capitol cornerstone in 1793 in full Masonic regalia, with three lodges in attendance. The ceremony followed Masonic ritual precisely',
+            'The "all-seeing eye" above an unfinished pyramid on the U.S. dollar bill is a Masonic symbol, added in 1935 under FDR — himself a 32nd Degree Mason',
+            'Benjamin Franklin was Grand Master of Pennsylvania Masons and used Masonic networks to cultivate French support for the American Revolution',
+            'Harry Truman was a 33rd Degree Scottish Rite Mason — the highest degree — and served as Grand Master of Missouri. He called Freemasonry "the greatest organization in the world"',
+            'The Shriners (formally the Ancient Arabic Order of the Nobles of the Mystic Shrine) are a branch of Freemasonry known for their hospitals and distinctive fez hats',
+            'Masonic lodges exist in virtually every country in the world, with an estimated 6 million members globally. Many founding documents of Western democracies were drafted by Masons'],
+     quote:'"The Masonic fraternity tramples upon our rights, defeats the administration of justice, and bids defiance to every government which it cannot control." — President John Quincy Adams (non-Mason and fierce critic)'
+   }},
+  {id:'scroll_key',type:'society',label:'Scroll & Key',sub:'Est. 1842 · Yale University',ico:'🗝',color:'#1a1a2a',x:2550,y:850,r:72,
+   notes:{
+     summary:'Yale\'s second-most prominent senior secret society, founded 1842 as a rival to Skull & Bones. Its "Tomb" is on College Street. Members tend toward diplomacy, media, and law rather than intelligence. Known for keeping an even lower profile than Skull & Bones.',
+     facts:['Selects 15–18 seniors per year, similar to Skull & Bones',
+            'Members have included diplomats, Federal Reserve officials, media executives, and Wall Street figures',
+            'Wolf\'s Head (1883) is Yale\'s third senior society, completing the "Big Three"',
+            'Unlike Skull & Bones, Scroll & Key opened membership to women without controversy in the 1990s'],
+     quote:''
+   }},
+  {id:'cia_network',type:'society',label:"OSS / CIA Old Boys",sub:'Est. 1947 · Langley, VA',ico:'⬡',color:'#0a2a0a',x:2000,y:1200,r:80,
+   notes:{
+     summary:'The OSS (Office of Strategic Services), founded 1942, was America\'s wartime spy agency. It was so heavily populated by Yale Skull & Bones alumni that Yale\'s drinking tune became its unofficial anthem. The CIA replaced it in 1947. The informal "Georgetown Set" of CIA alumni shaped Cold War policy for four decades.',
+     facts:['Allen Dulles ran the CIA 1953–1961 and was never really held accountable for the Bay of Pigs or MKUltra until after his death',
+            'James Jesus Angleton, Yale class of \'41 and Skull & Bones, ran CIA counterintelligence for 20 years — becoming so paranoid he destroyed careers of innocent officers',
+            'The CIA maintained Operation Mockingbird: a covert program to recruit journalists at major U.S. newspapers and magazines as intelligence assets throughout the Cold War',
+            'William Colby\'s decision to cooperate with the Church Committee (1975) exposed assassination plots against Castro, Lumumba, and others — and reportedly made him enemies within the agency',
+            'The Safari Club (1976) was a secret consortium of foreign intelligence agencies (Saudi, Egyptian, Moroccan, French) coordinated by CIA Director George H.W. Bush to run operations Congress had banned'],
+     quote:'"The Central Intelligence Agency owns everyone of any significance in the major media." — William Colby, CIA Director, reportedly to journalist William Hendrix'
+   }},
+];
+
+const universities=[
+  {id:'yale',type:'university',label:'Yale University',sub:'Est. 1701 · New Haven, CT',ico:'🎓',x:1820,y:180,w:148,h:96,
+   socs:['skull_bones','scroll_key','cfr'],
+   notes:{
+     summary:'The single most consequential institutional feeder to American power. Home of Skull & Bones (1832), Scroll & Key (1842), and Wolf\'s Head (1883). More CIA directors, Secretaries of State, and Supreme Court justices per capita than any other institution.',
+     facts:['Yale was the CIA\'s primary recruitment ground during the Cold War. Crew coach Allen "Skip" Waltz was the CIA\'s full-time salaried recruiter on campus throughout the 1940s–50s',
+            '"Yale has always been the agency\'s biggest feeder. In my Yale class alone there were thirty-five guys in the agency." — CIA officer Osborne Day, class of \'43',
+            'From the 1850s through 1950, every Yale president was a Skull & Bones member with one exception',
+            'Prescott, George H.W., and George W. Bush — three generations of one political dynasty — were all Yale Bonesmen, as was John Kerry who ran against Bush Jr.',
+            'Yale\'s Henry Stimson (Bones 1888) was FDR\'s Secretary of War, led the Manhattan Project, and drafted the postwar Nuremberg framework'],
+     quote:'"Yale influenced the CIA more than any other institution." — Robin W. Winks, historian'
+   }},
+  {id:'harvard',type:'university',label:'Harvard University',sub:'Est. 1636 · Cambridge, MA',ico:'🎓',x:270,y:230,w:148,h:96,
+   socs:['cfr','bohemian','bilderberg'],
+   notes:{
+     summary:'8 U.S. presidents attended Harvard, along with an unmatched concentration of Nobel laureates, Cabinet members, and intelligence officials. The Kennedy School of Government and its Belfer Center for Science and International Affairs serve as direct pipelines to the NSC, State Dept, and CFR.',
+     facts:['Henry Kissinger spent decades at Harvard, first as a student then professor, building the network that would make him Sec. of State and NSA simultaneously',
+            'Zbigniew Brzezinski taught at Harvard\'s CFIA before Columbia, helping develop the strategic framework for the Cold War\'s endgame',
+            'David Rockefeller\'s Harvard and University of Chicago education gave him the theoretical foundation for both the CFR and Trilateral Commission',
+            'FDR (Harvard class of 1903) was the only president to serve four terms; his Harvard education shaped the New Deal philosophy',
+            'The Harvard-Kennedy School\'s Belfer Center has been called "the training ground for the national security establishment"'],
+     quote:''
+   }},
+  {id:'princeton',type:'university',label:'Princeton University',sub:'Est. 1746 · Princeton, NJ',ico:'🎓',x:760,y:120,w:148,h:96,
+   socs:['cfr','bilderberg','trilateral'],
+   notes:{
+     summary:'Major feeder to the CFR and Trilateral Commission. Woodrow Wilson (28th President) was Princeton\'s president before the White House. The Woodrow Wilson School (now School of Public and International Affairs) is a direct pipeline to the State Dept. The Dulles brothers — Allen and John Foster — both attended.',
+     facts:['Allen Dulles (Princeton 1916) became CIA director; his brother John Foster Dulles (Princeton 1908) became Sec. of State — the only brothers to simultaneously hold both positions',
+            'Woodrow Wilson\'s time as Princeton president (1902–1910) shaped his League of Nations idealism — the precursor to the UN and CFR\'s founding vision',
+            'Paul Volcker (Princeton 1949) later chaired the Fed and crushed inflation with the "Volcker Shock" — one of the most consequential economic decisions of the 20th century',
+            'Donald Rumsfeld graduated Princeton 1954, as did many Cold War-era defense officials'],
+     quote:''
+   }},
+  {id:'columbia',type:'university',label:'Columbia University',sub:'Est. 1754 · New York City',ico:'🎓',x:1130,y:100,w:148,h:96,
+   socs:['cfr','trilateral'],
+   notes:{
+     summary:'Dwight Eisenhower was Columbia\'s president (1948–1953) before the White House. Barack Obama graduated Columbia (1983). Zbigniew Brzezinski taught here and met young Obama. Columbia\'s physical proximity to CFR headquarters on Park Avenue creates a natural intellectual pipeline.',
+     facts:['Eisenhower used his Columbia presidency largely as a political platform — attending fewer than 50% of faculty meetings while traveling the country building political support',
+            'Obama was a Columbia political science student 1981–83, overlapping with Brzezinski\'s tenure. Brzezinski later became an informal Obama adviser',
+            'The Columbia School of International and Public Affairs (SIPA) feeds directly into the State Dept, UN, and CFR',
+            'The university houses the Council on Foreign Relations\' research arm for global governance studies'],
+     quote:''
+   }},
+  {id:'georgetown',type:'university',label:'Georgetown University',sub:'Est. 1789 · Washington D.C.',ico:'🎓',x:230,y:1030,w:150,h:96,
+   socs:['cfr','cia_network','trilateral'],
+   notes:{
+     summary:'Jesuit university embedded in D.C. power — so close to government that it\'s been called the "intelligence university." The Edmund A. Walsh School of Foreign Service (SFS) is the single most direct pipeline to the State Dept, CIA, and NSC. Bill Clinton attended SFS before Oxford. George Tenet (CIA Director 2001) is a Georgetown alumnus.',
+     facts:['More U.S. ambassadors come from Georgetown\'s SFS than any other school',
+            'Bill Clinton studied international affairs at Georgetown before his Rhodes Scholarship, building the foreign policy network he\'d later deploy as president',
+            'The university\'s Jesuit identity — with its global network of 200+ institutions — creates a unique transnational intelligence overlay',
+            'Georgetown hosts the Center for Strategic and International Studies (CSIS), one of the most influential defense think tanks in Washington',
+            'George Tenet (CIA Director during 9/11 and the Iraq WMD controversy) graduated from Georgetown\'s SFS in 1976'],
+     quote:''
+   }},
+  {id:'oxford',type:'university',label:'Oxford / Rhodes Scholars',sub:'Est. 1096 · UK / 1902 Scholarship',ico:'🎓',x:2730,y:300,w:158,h:96,
+   socs:['bilderberg','cfr'],
+   notes:{
+     summary:'Cecil Rhodes\' scholarship (est. 1902) was explicitly designed to cultivate future leaders committed to Anglo-American cooperation and, in Rhodes\' words, "the extension of British rule throughout the world." Rhodes Scholars disproportionately populate the CFR, State Dept, and Bilderberg network.',
+     facts:['Bill Clinton (Rhodes Scholar 1968) used Oxford to build his international network. His Rhodes cohort included Strobe Talbott, who became Deputy Sec. of State',
+            'Cecil Rhodes\' will stated his goal as bringing "the whole uncivilised world under British rule" and creating a secret society of Anglo-American elites to manage global governance',
+            'Chatham House (Royal Institute of International Affairs), founded 1920, is Oxford\'s institutional equivalent of the CFR — the two organizations were born from the same 1919 Paris Peace Conference meetings',
+            'Rhodes Scholars who became U.S. Senators, Sec. of State, or Supreme Court justices number in the dozens',
+            'Jacob Rothschild\'s Oxford education connected him to the same elite network that underlies both Bilderberg and the broader Anglo-American financial establishment'],
+     quote:'"To and for the establishment, promotion and development of a Secret Society, the true aim and object whereof shall be for the extension of British rule throughout the world." — Cecil Rhodes, First Will, 1877'
+   }},
+  {id:'stanford',type:'university',label:'Stanford University',sub:'Est. 1885 · Palo Alto, CA',ico:'🎓',x:160,y:530,w:148,h:96,
+   socs:['bohemian','bilderberg'],
+   notes:{
+     summary:'Primary bridge between Silicon Valley tech power and traditional D.C./Bilderberg establishment. The Hoover Institution on Stanford\'s campus is a major conservative think tank with deep defense and intelligence connections. Herbert Hoover was Stanford\'s most famous early alumnus.',
+     facts:['Herbert Hoover (Stanford class of 1895) used his Stanford network extensively in his political career and Bohemian Club membership',
+            'The Hoover Institution\'s fellows regularly rotate into Republican administrations — Condoleezza Rice was a Hoover fellow before becoming NSA and Sec. of State',
+            'Google\'s Larry Page and Sergey Brin, both Stanford PhDs, have attended Bilderberg conferences — representing Silicon Valley\'s integration into the traditional elite network',
+            'Stanford Research Institute (SRI) has conducted classified government research since WWII, maintaining deep ties to the intelligence community'],
+     quote:''
+   }},
+];
+
+const people=[
+  // SKULL & BONES
+  {id:'bush_hw',type:'president',label:'G.H.W. Bush',role:'41st President',years:'1989–93',x:1310,y:570,socs:['skull_bones','cia_network','bilderberg'],univ:'yale',
+   notes:{
+     summary:'Perhaps the most comprehensively networked figure in modern American politics. Three generations of Bush-Walker family intelligence activity preceded his CIA directorship. Skull & Bones (1948), CIA operative from the early 1960s, UN Ambassador, RNC Chairman, CIA Director, Vice President, and President.',
+     facts:['Bonesman nickname: "Magog" — the most powerful position in Bones, typically given to the member deemed most likely to achieve great worldly success',
+            'Yale CIA recruiter Skip Waltz identified Bush as a target recruit; he began working with the CIA around 1960–61 using his Zapata Oil company as cover',
+            'His Zapata Offshore drilling platforms were reportedly used as CIA staging points for the 1961 Bay of Pigs operation',
+            'A declassified FBI memo from Nov. 22, 1963 — the day of JFK\'s assassination — references briefing "George Bush of the CIA" on anti-Castro Cuban reaction',
+            'As CIA Director (1976–77), he "restructured" the agency, effectively destroying records of his own earlier CIA career and purging officers who knew too much',
+            'As VP under Reagan, he coordinated the Iran-Contra operation through back-channels, keeping Reagan insulated from direct knowledge',
+            'Three generations of his family — Prescott, himself, and George W. — were Yale Bonesmen, creating an unbroken dynasty of elite society membership spanning 60+ years',
+            'The CIA\'s headquarters in Langley was named the "George Bush Center for Intelligence" in 1999 — an honor typically reserved for former presidents, not directors'],
+     connections:{
+       george_w:'His son George W. Bush (Bones 1968) followed him to Yale and the White House, making them the only father-son pair of Bonesmen presidents',
+       skull_bones:'Joined 1948, nickname "Magog." His Bones network directly enabled his CIA career, oil business, and political rise',
+       cia_network:'Likely a CIA asset from early 1960s. Official director 1976–77. The agency\'s headquarters bears his name',
+       bilderberg:'Longtime attendee. His presidency aligned closely with Bilderberg\'s globalization agenda including NAFTA negotiations'
+     },
+     quote:'"George H. W. Bush was such a pivotal deep politician because he bridged two separate worlds." — Mark Gorton, researcher, 2013'
+   }},
+  {id:'bush_w',type:'president',label:'George W. Bush',role:'43rd President',years:'2001–09',x:1680,y:580,socs:['skull_bones'],univ:'yale',
+   notes:{
+     summary:'Son of G.H.W. Bush, grandson of Prescott Bush — completing three generations of Yale Bonesmen. His presidency was defined by the post-9/11 wars and the most dramatic expansion of executive surveillance power in American history.',
+     facts:['Bonesman (1968). When asked on NBC\'s Meet the Press about Skull & Bones: "It\'s so secret we can\'t talk about it"',
+            'Ran against fellow Bonesman John Kerry in 2004 — the only presidential election in history where both major candidates were members of the same secret society',
+            'Yale, then Harvard Business School — unusual combination that gave him both old-money Bones pedigree and MBA credibility with the business establishment',
+            'The PATRIOT Act, warrantless surveillance, and CIA "enhanced interrogation" programs dramatically expanded the intelligence state his father had helped build',
+            'Cheney and Rumsfeld — both Bohemian Club and CFR — effectively ran foreign policy during his first term, especially post-9/11'],
+     quote:'"Not much, because it\'s a secret." — John Kerry, when asked what it meant that both he and George W. Bush were Bonesmen (Kerry was G.W.\'s opponent in 2004)'
+   }},
+  {id:'kerry',type:'official',label:'John Kerry',role:'Senator / Sec. of State',years:'1985–2017',x:1440,y:950,socs:['skull_bones','cfr','bilderberg'],univ:'yale',
+   notes:{
+     summary:'Yale Bonesman (class of 1966) who became a Vietnam vet, anti-war protester, Senator, 2004 presidential candidate, Secretary of State, and Biden\'s climate czar. His 2004 race against fellow Bonesman G.W. Bush was widely noted — both refused to discuss their shared society membership.',
+     facts:['When journalist Tim Russert asked Kerry on Meet the Press about Skull & Bones, Kerry replied: "Not much, because it\'s a secret"',
+            'CFR member; attended Bilderberg conferences. His foreign policy views were firmly within the CFR-Bilderberg establishment consensus',
+            'As Sec. of State 2013–17, he negotiated the Iran nuclear deal (JCPOA) and the Paris Climate Agreement',
+            'His wife Teresa Heinz Kerry\'s Heinz Foundation has extensive CFR connections'],
+     quote:'"The truth is that foreign policy is increasingly driven by economic policy." — John Kerry, CFR address'
+   }},
+  {id:'taft',type:'president',label:'William H. Taft',role:'27th President',years:'1909–13',x:1240,y:700,socs:['skull_bones'],univ:'yale',
+   notes:{
+     summary:'Son of Skull & Bones co-founder Alphonso Taft. The only person in American history to serve as both President and Chief Justice of the Supreme Court. His Bones membership was essentially hereditary — his father co-created the society in 1832.',
+     facts:['His father Alphonso Taft co-founded Skull & Bones with William Huntington Russell in 1832 — making Taft\'s membership almost inevitable',
+            'Served as Secretary of War under Theodore Roosevelt before the presidency',
+            'His 1912 re-election loss to Woodrow Wilson (splitting the vote with Teddy Roosevelt) marked the beginning of the Progressive Era\'s challenge to Bones-affiliated establishment power',
+            'As Chief Justice 1921–30, he oversaw the construction of the Supreme Court building'],
+     quote:''
+   }},
+  {id:'mcgeorge',type:'official',label:'McGeorge Bundy',role:'Nat. Security Advisor',years:'1961–66',x:1680,y:780,socs:['skull_bones','cfr'],univ:'yale',
+   notes:{
+     summary:'Called "the ablest man in his generation" by Dean Acheson. Bonesman (nickname: "Odin"). NSA under both Kennedy and Johnson. More than any single individual, he shaped the escalation of U.S. involvement in Vietnam.',
+     facts:['Left the NSA in 1966 to run the Ford Foundation, using philanthropic dollars to shape social policy — a classic Bones pattern of moving between government and elite institutions',
+            'His brother William Bundy was also a Bonesman, a CIA officer, and later Asst. Sec. of State — rare sibling dynasty within Bones',
+            'Historians widely credit (or blame) Bundy with the key memos that escalated the Vietnam War in 1964–65, including the Gulf of Tonkin framing'],
+     quote:''
+   }},
+  {id:'averell',type:'official',label:'Averell Harriman',role:'Ambassador / Governor',years:'1946–55',x:1340,y:850,socs:['skull_bones','cfr','bilderberg'],univ:'yale',
+   notes:{
+     summary:'Railroad heir and Bonesman (nickname: "Thor"). Became one of the most influential diplomats of the 20th century. His firm Brown Brothers Harriman was where Prescott Bush worked — connecting the Harriman and Bush dynasties.',
+     facts:['Prescott Bush worked at Harriman\'s investment bank, creating a direct financial and social bond between the two most powerful Bones families of the 20th century',
+            'As FDR\'s special envoy to Churchill and Stalin, Harriman was present at most of the major WWII diplomatic conferences',
+            'Governor of New York 1955–59, then became LBJ\'s chief Vietnam negotiator in Paris in 1968'],
+     quote:''
+   }},
+  // BOHEMIAN
+  {id:'nixon',type:'president',label:'Richard Nixon',role:'37th President',years:'1969–74',x:290,y:580,socs:['bohemian'],univ:null,
+   notes:{
+     summary:'Bohemian Club member who first met Eisenhower at the Grove in 1950, launching his national political career. Despite privately mocking it, attended for decades. His presidency ended in Watergate — a scandal with deep CIA and intelligence community dimensions that some researchers connect to his fall from power after threatening to expose agency secrets.',
+     facts:['First met Eisenhower at Bohemian Grove in 1950 at Herbert Hoover\'s Cave Man Camp — this meeting launched Nixon onto the national stage as Ike\'s running mate two years later',
+            'In 1972 White House tape: "The Bohemian Grove, that I attend from time to time — it is the most faggy goddamned thing you could ever imagine." Yet attended for decades',
+            'Created the EPA and opened China — two of the most consequential policy reversals in Cold War history — with Kissinger as his primary strategic advisor',
+            'The Watergate break-in involved former CIA operatives; Nixon\'s attempt to use the CIA to cover up the scandal ("smoking gun tape") suggests deep intelligence community tensions'],
+     quote:'"Anybody can be President of the United States, but very few can ever have any hope of becoming President of the Bohemian Club." — Nixon, 1972'
+   }},
+  {id:'reagan',type:'president',label:'Ronald Reagan',role:'40th President',years:'1981–89',x:480,y:570,socs:['bohemian'],univ:'stanford',
+   notes:{
+     summary:'Bohemian Club member who reportedly agreed at the Grove to run for California Governor in 1967. That decision, witnessed by Nixon and documented in recordings, set him on the path to the White House. His presidency saw Iran-Contra, the largest covert operation since Vietnam, coordinated through the NSC and CIA.',
+     facts:['In 1967 at Bohemian Grove, Reagan reportedly agreed to run for California Governor in a conversation witnessed by Nixon — captured on Nixon\'s White House recordings',
+            'Iran-Contra: Reagan\'s NSC secretly sold weapons to Iran and diverted proceeds to Nicaraguan Contras, bypassing Congressional ban. CIA Director Casey coordinated it until his death',
+            'The Reagan Doctrine — supporting anti-communist insurgencies globally — was effectively a Trilateral/CFR foreign policy framework wrapped in conservative rhetoric',
+            'Edwin Meese\'s thank-you note after a Bohemian Grove visit: "The time at the Bohemian Grove was well spent. It was definitely relaxing and a chance to do a little bit of politicking"'],
+     quote:''
+   }},
+  {id:'ford',type:'president',label:'Gerald Ford',role:'38th President',years:'1974–77',x:340,y:910,socs:['bohemian','freemason','cfr'],univ:null,
+   notes:{
+     summary:'The only president in U.S. history never elected to either the vice presidency or presidency — appointed to both. Freemason, Bohemian Club member, CFR. Pardoned Nixon, appointed George H.W. Bush as CIA Director, and lost the 1976 election to Jimmy Carter\'s Trilateral Commission-backed candidacy.',
+     facts:['Appointed George H.W. Bush as CIA Director in 1975, continuing the CIA-Bones-Yale pipeline',
+            'Placed on Warren Commission to investigate JFK\'s assassination — alongside Allen Dulles, whom JFK had fired as CIA director',
+            'His pardon of Nixon — announced 30 days into his presidency — remains one of the most controversial executive acts in American history',
+            'CFR member. His foreign policy was effectively managed by Henry Kissinger, who served simultaneously as Sec. of State and NSA'],
+     quote:''
+   }},
+  {id:'eisenhower',type:'president',label:'Dwight Eisenhower',role:'34th President',years:'1953–61',x:620,y:610,socs:['bohemian','cfr'],univ:'columbia',
+   notes:{
+     summary:'Supreme Allied Commander WWII, Columbia University president, and 34th President. First met Nixon at Bohemian Grove in 1950. As president, presided over the most aggressive CIA covert action era including the Iran coup, Guatemala coup, and inception of the U-2 spy program. His farewell address warning of the "military-industrial complex" was perhaps the most prophetic speech by any president.',
+     facts:['First met Nixon at Bohemian Grove in 1950 as a guest of Herbert Hoover — the casual luncheon that created the Eisenhower-Nixon ticket of 1952',
+            'Under Eisenhower, 40% of top foreign policy officials were CFR members',
+            'CIA under Dulles brothers: overthrew Mossadegh in Iran (1953), Árbenz in Guatemala (1954), launched U-2 spy flights, and began planning Bay of Pigs',
+            'His farewell address (Jan. 17, 1961): "In the councils of government, we must guard against the acquisition of unwarranted influence... by the military-industrial complex"',
+            'Was Columbia University president 1948–53, using it as a political launching pad while largely delegating to provost'],
+     quote:'"In the councils of government, we must guard against the acquisition of unwarranted influence, whether sought or unsought, by the military-industrial complex." — Eisenhower Farewell Address, Jan. 17, 1961'
+   }},
+  {id:'hoover',type:'president',label:'Herbert Hoover',role:'31st President',years:'1929–33',x:340,y:950,socs:['bohemian','freemason'],univ:'stanford',
+   notes:{
+     summary:'Stanford\'s most famous alumnus. Bohemian Club patriarch who hosted the fateful 1950 Grove luncheon where Eisenhower met Nixon. His presidency coincided with the Great Depression, though his laissez-faire approach is disputed by economists.',
+     facts:['It was at Hoover\'s Cave Man Camp at Bohemian Grove in July 1950 that Eisenhower and Nixon first met — a luncheon that produced the most consequential political partnership of the 1950s',
+            'Hoover Institution at Stanford (founded 1919) became a major conservative think tank deeply connected to Republican foreign policy',
+            'As Commerce Secretary (1921–28), he built the most powerful domestic policy operation in U.S. history to that point, transforming the role of the executive branch'],
+     quote:''
+   }},
+  {id:'kissinger',type:'official',label:'Henry Kissinger',role:'Sec. of State / NSA',years:'1969–77',x:210,y:750,socs:['bohemian','cfr','bilderberg','trilateral'],univ:'harvard',
+   notes:{
+     summary:'The single most multiply-connected figure in postwar American power networks. Member simultaneously of the Bohemian Club, CFR, Bilderberg, and Trilateral Commission. Harvard PhD. NSA and Sec. of State simultaneously under Nixon. Architect of détente, the opening to China, and covert intervention in Chile. Died December 2023 at age 100.',
+     facts:['Simultaneously NSA and Sec. of State under Nixon — a concentration of foreign policy power unprecedented in U.S. history',
+            'Orchestrated the 1973 coup against Chilean President Salvador Allende, bringing Pinochet to power. Declassified documents confirm U.S. involvement',
+            'His secret trip to Beijing in 1971 paved the way for Nixon\'s 1972 China visit — the most dramatic diplomatic reversal of the Cold War',
+            'Bilderberg Steering Committee member for decades, helping shape the agenda of what many consider the world\'s most exclusive off-record political gathering',
+            'Founded Kissinger Associates (1982), a consulting firm whose client list — kept largely secret — reportedly includes foreign governments, intelligence agencies, and major corporations',
+            'His NSA wiretapping of journalists and his own staff (authorized with Nixon) was revealed during Watergate investigations'],
+     quote:'"The illegal we do immediately; the unconstitutional takes a little longer." — Henry Kissinger, declassified State Dept memo, 1975'
+   }},
+  {id:'cheney',type:'official',label:'Dick Cheney',role:'Vice President',years:'2001–09',x:510,y:950,socs:['bohemian','cfr','bilderberg'],univ:null,
+   notes:{
+     summary:'Widely regarded as the most powerful Vice President in U.S. history. CFR, Bohemian Club, Bilderberg attendee. Former CEO of Halliburton (which received billions in no-bid Iraq War contracts). His Office of VP ran a parallel foreign policy operation that often bypassed the State Dept and NSC.',
+     facts:['"Clearly in the first George W. Bush administration the most important foreign policy actor was neither the NSC adviser nor the Secretary of State; it was Vice President Dick Cheney." — David Rothkopf, author of Running the World',
+            'As SecDef (1989–93) under G.H.W. Bush, he oversaw Desert Storm and authorized the initial planning for what became the Iraq War',
+            'Halliburton received $39.5 billion in Iraq-related contracts 2003–2011, during and after Cheney\'s tenure — the largest war-profiteering controversy of the modern era',
+            'His Office of Vice President maintained its own intelligence assessment unit, producing analyses that contradicted CIA findings on Iraqi WMDs',
+            'The "Cheney Doctrine" held that even a 1% chance of a threat justified treating it as certainty — inverting the traditional intelligence burden of proof'],
+     quote:''
+   }},
+  {id:'rumsfeld',type:'official',label:'Donald Rumsfeld',role:'Sec. of Defense',years:'2001–06',x:660,y:860,socs:['bohemian','cfr'],univ:null,
+   notes:{
+     summary:'Princeton alumnus. Youngest (1975) then oldest (2001) Sec. of Defense. Bohemian Club and CFR. His "Revolution in Military Affairs" doctrine shaped the Iraq and Afghanistan wars. His "unknown unknowns" press briefing became one of the most analyzed speeches in modern political communication.',
+     facts:['His 2002 "known unknowns" press conference: "There are known knowns... known unknowns... and unknown unknowns" — later criticized as a masterclass in epistemic obfuscation regarding Iraq WMDs',
+            'As the youngest SecDef (age 43) under Ford in 1975, he maneuvered to limit Rockefeller\'s (and by extension Trilateral) influence on Ford\'s presidency',
+            'He and Cheney had worked together since the Nixon era — their 30-year alliance was the most consequential personal partnership in modern defense policy',
+            'Authorized "enhanced interrogation" techniques at Abu Ghraib and Guantanamo, creating the most significant U.S. torture controversy since WWII'],
+     quote:''
+   }},
+  // CFR
+  {id:'clinton_b',type:'president',label:'Bill Clinton',role:'42nd President',years:'1993–2001',x:840,y:190,socs:['cfr','bilderberg','trilateral'],univ:'oxford',
+   notes:{
+     summary:'Georgetown SFS, Oxford Rhodes Scholar, Yale Law. The quintessential meritocratic elite: born in poverty in Arkansas, rose through elite institutions to the presidency. CFR, Bilderberg, and Trilateral Commission member. His 1991 Bilderberg attendance just before announcing his presidential run fueled speculation about how candidates get "selected."',
+     facts:['Rhodes Scholar (1968): Oxford was where he built his international elite network, including future Deputy Sec. of State Strobe Talbott',
+            'Reportedly attended the 1991 Bilderberg conference in Baden-Baden as a then-unknown Arkansas governor — within months he announced his presidential run and went on to win',
+            'NAFTA, the WTO, and financial deregulation (Gramm-Leach-Bliley Act) were the centerpieces of his economic legacy — all aligned with CFR/Bilderberg/Trilateral policy prescriptions',
+            'His NSC was "90% CFR" by some counts — including Sec. of State Albright, National Economic Advisor Rubin, and NSA Berger'],
+     quote:''
+   }},
+  {id:'obama',type:'president',label:'Barack Obama',role:'44th President',years:'2009–17',x:1020,y:480,socs:['cfr'],univ:'columbia',
+   notes:{
+     summary:'Columbia (1983), Harvard Law (1991). His foreign policy team was drawn almost entirely from the CFR establishment. NSA Brzezinski, who taught Obama at Columbia, became an informal adviser. His presidency continued — and in some ways expanded — the surveillance state.',
+     facts:['Columbia political science student 1981–83, where Brzezinski was teaching. Their relationship later influenced Obama\'s foreign policy outlook',
+            'His CFR-dominated cabinet: Hillary Clinton (CFR, State), Timothy Geithner (CFR, Treasury), Robert Gates (CFR, Defense), Susan Rice (CFR, UN)',
+            'The NSA\'s mass surveillance programs revealed by Snowden (2013) expanded dramatically under Obama\'s presidency despite his campaign promises of transparency',
+            'Addressed the CFR directly during the campaign and after — treating it as a key constituency rather than a peripheral institution'],
+     quote:''
+   }},
+  {id:'rockefeller',type:'official',label:'David Rockefeller',role:'Banker / Architect of Globalism',years:'1915–2017',x:1160,y:370,socs:['cfr','bilderberg','trilateral'],univ:'harvard',
+   notes:{
+     summary:'The most consequential private citizen in 20th-century American foreign policy. Harvard and University of Chicago PhD. Chase Manhattan chairman. CFR chairman. Bilderberg Steering Committee. Founded the Trilateral Commission. His network touched virtually every major geopolitical event from the 1950s through the 1990s.',
+     facts:['In his 2002 memoir, wrote: "Some even believe we are part of a secret cabal working against the best interests of the United States... If that\'s the charge, I stand guilty, and I am proud of it"',
+            'Founded the Trilateral Commission (1973) with Brzezinski specifically to manage the post-Vietnam "crisis of democracy" by coordinating elite opinion across the Atlantic',
+            'As Chase Manhattan chairman, he cultivated relationships with the Shah of Iran, allowing the Shah to enter the U.S. for medical treatment in 1979 — triggering the hostage crisis',
+            'His "rolodex" reportedly contained 200,000 entries including virtually every head of government in the Western world',
+            'The Bush and Rockefeller families had multi-generational ties: Samuel Bush (GHW\'s grandfather) was business partners with John D. Rockefeller\'s brother'],
+     quote:'"I am proud to be called an internationalist and to believe that national boundaries should not prevent our developing an integrated global political and economic structure." — David Rockefeller, Memoirs, 2002'
+   }},
+  {id:'brzezinski',type:'official',label:'Z. Brzezinski',role:'Nat. Security Advisor',years:'1977–81',x:830,y:440,socs:['cfr','trilateral'],univ:'columbia',
+   notes:{
+     summary:'Co-founder of the Trilateral Commission with Rockefeller. Taught at Columbia where he met young Obama. NSA under Carter. His most consequential act: authorizing Operation Cyclone — arming the Afghan Mujahideen against the Soviets. He later admitted this led to the rise of al-Qaeda.',
+     facts:['Co-founded Trilateral Commission with Rockefeller in 1973, then immediately helped recruit Jimmy Carter as a founding member — positioning Carter for the 1976 presidential run',
+            'As NSA under Carter, authorized Operation Cyclone (1979) — funding and arming Afghan Mujahideen fighters against the Soviet invasion. This created the infrastructure that later became al-Qaeda',
+            'Taught at Columbia where he overlapped with Obama (1981–83); became an informal foreign policy adviser to Obama\'s 2008 campaign',
+            'His book "The Grand Chessboard" (1997) laid out a strategy for U.S. domination of Eurasia that became a template for post-Cold War foreign policy',
+            'Despite being credited as the architect of the Soviet defeat in Afghanistan, he later acknowledged: "What was more important in the world view of history? The Taliban or the fall of the Soviet Empire?"'],
+     quote:'"What was more important in the world view of history? The Taliban or the fall of the Soviet Empire? A few stirred-up Muslims or the liberation of Central Europe?" — Brzezinski, Le Nouvel Observateur, 1998'
+   }},
+  {id:'hillary',type:'official',label:'Hillary Clinton',role:'Senator / Sec. of State',years:'1993–2017',x:990,y:580,socs:['cfr','bilderberg'],univ:null,
+   notes:{
+     summary:'Yale Law. CFR member. Bilderberg attendee. First female presidential nominee of a major party (2016). As Sec. of State 2009–13, drove the Libya intervention, the "pivot to Asia," and the reset with Russia.',
+     facts:['At the 2009 CFR opening of its Washington D.C. office, joked: "I am delighted to be here... I won\'t have as far to go to be told what to do" — an unusually candid admission of the CFR\'s advisory role',
+            'Libya (2011): Her advocacy for military intervention was the decisive factor in the NATO bombing campaign that toppled Gaddafi — creating a failed state and weapons proliferation crisis',
+            'Her private email server controversy intersected with classified State Dept communications, raising questions about which communications she sought to keep outside official record'],
+     quote:'"We get a lot of advice from the Council, so this will mean I won\'t have as far to go to be told what to do." — Hillary Clinton, CFR, 2009'
+   }},
+  {id:'powell',type:'official',label:'Colin Powell',role:'Sec. of State / General',years:'2001–05',x:1200,y:220,socs:['cfr'],univ:null,
+   notes:{
+     summary:'CFR member. First Black Sec. of State and Chairman of the Joint Chiefs. His February 2003 UN presentation on Iraqi WMDs — delivered with false confidence — was the pivotal moment that built international support for the Iraq War. He called it the "blot" on his record.',
+     facts:['His UN presentation cited satellite imagery and intercepted conversations to claim Saddam had active WMD programs — claims later found to be based on fabricated intelligence',
+            'In his memoir he described it as "a blot on my record" and said he was "furious" after learning the intelligence was deliberately stove-piped around normal vetting',
+            'As National Security Advisor under Reagan, he helped manage the Iran-Contra fallout, shielding Reagan from full accountability',
+            'Was considered the most likely African American to run for president in the mid-1990s; his decision not to run changed the trajectory of both parties'],
+     quote:'"I will forever be known as the one who made the case for the war." — Colin Powell, on his UN WMD presentation'
+   }},
+  {id:'albright',type:'official',label:'Madeleine Albright',role:'Sec. of State',years:'1997–2001',x:720,y:310,socs:['cfr','bilderberg'],univ:null,
+   notes:{
+     summary:'First female Secretary of State. CFR member and Bilderberg attendee. Her State Dept managed NATO\'s eastward expansion (bringing in Poland, Hungary, Czech Republic), the Kosovo campaign, and the first Clinton-era effort to address Osama bin Laden.',
+     facts:['Her most controversial moment: when asked on 60 Minutes if the deaths of 500,000 Iraqi children from sanctions were "worth it," she replied: "We think the price is worth it"',
+            'Oversaw NATO expansion in 1999, a decision that Kennan and other strategists warned would provoke Russian hostility — a warning that proved prophetic in 2022',
+            'Her family fled Nazi Czechoslovakia when she was a child; she later discovered she was Jewish — a revelation that came after her appointment as Sec. of State'],
+     quote:''
+   }},
+  // BILDERBERG
+  {id:'trump',type:'president',label:'Donald Trump',role:'45th / 47th President',years:'2017–21 / 2025–',x:2260,y:250,socs:['bilderberg'],univ:null,
+   notes:{
+     summary:'Reportedly attended the 1991 Bilderberg conference in Baden-Baden as a New York real estate developer, at the same meeting where Bill Clinton attended. Later became the loudest critic of the "globalist" network he once sought to join — or was rejected by.',
+     facts:['His 1991 Bilderberg attendance has been noted by researchers; if accurate, he attended the same meeting as Bill Clinton — a coincidence that would reframe both careers',
+            'His anti-globalist rhetoric explicitly targeted the CFR, Bilderberg, and Trilateral network — making him the first major political figure to campaign against the infrastructure these organizations represent',
+            'Despite his "America First" posture, several of his cabinet members were CFR members or Bilderberg attendees',
+            'His relationship with the establishment is perhaps best described as adversarial rather than absent — he knew the network intimately enough to attack it in specific terms'],
+     quote:''
+   }},
+  {id:'gates',type:'official',label:'Bill Gates',role:'Microsoft / Global Health',years:'b.1955',x:2020,y:280,socs:['bilderberg','cfr'],univ:null,
+   notes:{
+     summary:'Bilderberg attendee and CFR member. Harvard dropout. The Gates Foundation ($75B+ endowment) makes him arguably the most powerful private actor in global health and education policy — more influential than most governments in certain domains.',
+     facts:['Has attended multiple Bilderberg conferences, representing Silicon Valley\'s integration into the traditional political-financial elite',
+            'The Gates Foundation\'s global health grants give it effective veto power over WHO priorities and vaccination programs in developing nations',
+            'His relationship with Jeffrey Epstein — visiting his home multiple times after Epstein\'s 2008 sex offender conviction — created a controversy that damaged his public reputation significantly',
+            'Microsoft\'s early growth benefited from an implicit understanding with IBM; Gates\'s later philanthropy operates within similar informal power networks'],
+     quote:''
+   }},
+  {id:'greenspan',type:'official',label:'Alan Greenspan',role:'Fed Reserve Chairman',years:'1987–2006',x:2280,y:540,socs:['cfr','bilderberg'],univ:null,
+   notes:{
+     summary:'CFR and Bilderberg. Fed Chairman for nearly 20 years. His Ayn Rand-influenced deregulatory philosophy contributed to conditions enabling the 2008 financial crisis. Testified before Congress that his worldview was "flawed."',
+     facts:['Member of Ayn Rand\'s inner circle "The Collective" in the 1950s–60s before entering government — shaping his laissez-faire philosophy',
+            'His "Greenspan Put" — the expectation that the Fed would bail out markets after crashes — encouraged excessive risk-taking throughout the 1990s–2000s',
+            'After the 2008 crash, testified to Congress: "I have found a flaw. I don\'t know how significant or permanent it is. But I have been very distressed by that fact" — referring to his entire economic worldview'],
+     quote:'"I have found a flaw. I don\'t know how significant or permanent it is." — Greenspan to Congress, October 2008'
+   }},
+  {id:'j_roth',type:'official',label:'Jacob Rothschild',role:'Banker / Lord',years:'1936–2024',x:2440,y:380,socs:['bilderberg'],univ:'oxford',
+   notes:{
+     summary:'4th Baron Rothschild. Oxford alumnus. Long-time Bilderberg attendee. Chairman of RIT Capital Partners. One of the most globally connected financiers of the 20th and 21st centuries, bridging European banking dynasties and modern Bilderberg networks.',
+     facts:['Hosted numerous world leaders and intelligence figures at his Waddesdon Manor estate — a discreet venue for off-record meetings',
+            'His family\'s banking dynasty (N.M. Rothschild & Sons, founded 1798) financed the British government, including Waterloo-era bonds and the Suez Canal purchase',
+            'His investments straddled energy (Genie Energy), media, and finance — maintaining influence across sectors',
+            'Was a fixture at Bilderberg for decades, representing the continuity of European aristocratic capital in what otherwise appeared to be a meritocratic elite gathering'],
+     quote:''
+   }},
+  // TRILATERAL
+  {id:'carter',type:'president',label:'Jimmy Carter',role:'39th President',years:'1977–81',x:390,y:1230,socs:['trilateral','cfr'],univ:null,
+   notes:{
+     summary:'Founding member of the Trilateral Commission. When Carter won the 1976 election, he filled his entire cabinet with Trilateral and CFR members — creating what critics called a "Trilateral takeover" of the executive branch. His one term was defined by détente, the Camp David Accords, and the Iran hostage crisis.',
+     facts:['Brzezinski recruited Carter to the Trilateral Commission in 1973. Carter wrote that this was where he first engaged with international policy at the highest level',
+            'His entire senior cabinet was Trilateral: VP Mondale, Sec. State Vance, NSA Brzezinski, Treasury Blumenthal, Defense Brown, UN Ambassador Young',
+            'The Camp David Accords (1978) — brokering peace between Egypt and Israel — remains his greatest foreign policy achievement and unprecedented in Middle East diplomacy',
+            'The Iran hostage crisis and his handling of the Soviet invasion of Afghanistan defined his electoral defeat to Reagan in 1980'],
+     quote:'"Membership in the Trilateral Commission was the turning point for me." — Jimmy Carter, on his international education'
+   }},
+  {id:'mondale',type:'official',label:'Walter Mondale',role:'Vice President',years:'1977–81',x:620,y:1280,socs:['trilateral','cfr'],univ:null,
+   notes:{
+     summary:'Trilateral Commission founding member and Carter\'s VP. Known for his unusual honesty in the 1984 presidential race, when he told voters he would raise taxes — losing 49 states to Reagan.',
+     facts:['Carter and Mondale fundamentally transformed the vice presidency — for the first time, the VP had weekly private lunches with the president and real policy authority',
+            'His 1984 candidacy represented the establishment\'s last coherent attempt to retake the presidency before the Reagan-era realignment solidified',
+            'Later served as Ambassador to Japan (1993–96) under Clinton, completing the diplomatic circuit of a Trilateral career'],
+     quote:''
+   }},
+  {id:'vance',type:'official',label:'Cyrus Vance',role:'Sec. of State',years:'1977–80',x:260,y:1490,socs:['cfr','trilateral'],univ:'yale',
+   notes:{
+     summary:'Yale Law alumnus. CFR and Trilateral. One of the rarest acts of conscience in senior American government: Vance resigned as Sec. of State in 1980 to protest Carter\'s decision to attempt the Iranian hostage rescue mission (Operation Eagle Claw) — which he had opposed in NSC meetings.',
+     facts:['Resigned April 28, 1980 — before the mission even launched — on principle. Eagle Claw failed catastrophically, vindicating his concerns',
+            'His resignation remains one of the most prominent principled resignations by a senior U.S. official in the postwar era',
+            'Yale Law School alumnus, connecting him directly to the Bones-Yale pipeline even outside formal society membership'],
+     quote:''
+   }},
+  {id:'volcker',type:'official',label:'Paul Volcker',role:'Fed Reserve Chairman',years:'1979–87',x:730,y:1480,socs:['trilateral','cfr','bilderberg'],univ:'princeton',
+   notes:{
+     summary:'Princeton and Harvard. Trilateral, CFR, and Bilderberg. As Fed Chairman, imposed the "Volcker Shock" — raising interest rates to 20% in 1981 to crush stagflation. It worked, but caused a severe recession. Later chaired Obama\'s Economic Recovery Advisory Board.',
+     facts:['The Volcker Shock (1979–82): raised the federal funds rate to 20%, deliberately inducing recession to break double-digit inflation. Unemployment peaked at 10.8%',
+            'Was nominated to the Fed by Carter, at the recommendation of David Rockefeller — a direct Trilateral Commission appointment to the most powerful unelected position in the economy',
+            'The "Volcker Rule" in Dodd-Frank (2010) — prohibiting banks from proprietary trading — was his legacy attempt to prevent another 2008-style crisis'],
+     quote:''
+   }},
+  // FREEMASONS
+  {id:'washington',type:'president',label:'George Washington',role:'1st President',years:'1789–97',x:1270,y:1400,socs:['freemason'],univ:null,
+   notes:{
+     summary:'Master Mason at Alexandria Lodge No. 22. Officiated the laying of the U.S. Capitol cornerstone in 1793 in full Masonic regalia, with three Masonic lodges in attendance. His portrait in Masonic vestments by William Williams (1794) was the most widely circulated image of Washington in his lifetime.',
+     facts:['Initiated as an Entered Apprentice Mason at Fredericksburg Lodge in 1752 at age 20',
+            'Served as Worshipful Master of Alexandria Lodge. Multiple lodges offered to make him "Grand Master of the United States" — he declined to avoid creating a national Masonic hierarchy',
+            'The layout of Washington D.C. streets has been analyzed for Masonic symbolism — though historians debate whether this was intentional or coincidental',
+            'At least 9 of the 39 signers of the Constitution were Freemasons, as were a majority of the generals in the Continental Army'],
+     quote:'"Being persuaded that a just application of the principles on which the Masonic Fraternity is founded must be promotive of private virtue and public prosperity, I shall always be happy to advance the interests of the Society." — George Washington, 1798'
+   }},
+  {id:'franklin',type:'official',label:'Benjamin Franklin',role:'Founding Father / Diplomat',years:'1706–90',x:1210,y:1620,socs:['freemason'],univ:null,
+   notes:{
+     summary:'Grand Master of Pennsylvania Masons. Also linked to the English Hellfire Club, a notorious secret society whose members included aristocrats engaging in occult rituals. His Masonic connections were essential to building the Franco-American alliance that won the Revolution.',
+     facts:['As Grand Master (1734), he reprinted the first American edition of Masonic constitutions — establishing the fraternity\'s institutional legitimacy in the colonies',
+            'In Paris as diplomatic envoy (1778–85), he used Masonic lodge networks — especially the Lodge of the Nine Sisters — to cultivate support among French intellectuals and aristocrats including Lafayette',
+            'The Hellfire Club connection (Sir Francis Dashwood\'s Brotherhood of St. Francis of Wycombe) — confirmed by their correspondence — involved England\'s most powerful aristocrats in secretive gatherings',
+            'Bones of 15 individuals, including 6 children, were found beneath his London house in 1998 — believed to be anatomy specimens from the time, though some researchers dispute this'],
+     quote:''
+   }},
+  {id:'fdr',type:'president',label:'Franklin Roosevelt',role:'32nd President',years:'1933–45',x:1580,y:1580,socs:['freemason','cfr'],univ:'harvard',
+   notes:{
+     summary:'Raised to Master Mason in 1911. CFR member. Harvard alumnus. The only president to serve four terms. His New Deal reshaped the federal government\'s role; his WWII leadership created the postwar international order. He approved the addition of the Masonic "Eye of Providence" to the dollar bill.',
+     facts:['Raised to Master Mason, Holland Lodge No. 8, New York City, 1911',
+            'He approved Treasury Secretary Henry Morgenthau\'s proposal (1935) to add the Eye of Providence (unfinished pyramid with all-seeing eye) to the dollar — both were Masons',
+            'The CFR\'s postwar planning groups (1939–45) drafted the framework for the UN, World Bank, and IMF — directly shaping the postwar international order FDR championed',
+            'His four terms (1933–45) represent the longest presidency in history, enabling an unprecedented concentration of Masonic-CFR influence on institutional design'],
+     quote:''
+   }},
+  {id:'truman',type:'president',label:'Harry S. Truman',role:'33rd President',years:'1945–53',x:1370,y:1620,socs:['freemason'],univ:null,
+   notes:{
+     summary:'Grand Master of Missouri Masons and 33rd Degree Scottish Rite Mason — the highest Masonic degree. His term saw the most consequential decisions of the early Cold War: atomic bombs on Japan, recognition of Israel, creation of the CIA and NSA, and the Marshall Plan.',
+     facts:['33rd Degree Scottish Rite Mason — the highest degree, awarded for extraordinary service to Masonry. He considered it his most significant honor',
+            'Created the CIA (National Security Act, 1947) and NSA (1952) — establishing the institutional architecture of the permanent intelligence state',
+            'Recognized Israel 11 minutes after its declaration of independence (1948), over objections from Sec. State Marshall — a decision he attributed partly to his Biblical reading',
+            'His decision to use atomic bombs on Hiroshima and Nagasaki was made without full Cabinet debate and in direct opposition to Sec. War Stimson\'s preference for a warning demonstration first'],
+     quote:'"Freemasonry is so great a good and so widespread a benefit that no one who belongs to any other form of fraternity needs any other." — Truman'
+   }},
+  {id:'jefferson',type:'president',label:'Thomas Jefferson',role:'3rd President',years:'1801–09',x:1450,y:1680,socs:['freemason'],univ:null,
+   notes:{
+     summary:'Widely believed to be a Freemason, though formal membership records are disputed by some historians. Certainly moved within Masonic philosophical circles — his Deist beliefs and commitment to reason and liberty mirror Masonic ideals. The Declaration of Independence\'s language reflects Masonic natural law philosophy.',
+     facts:['While no lodge membership record definitively confirms Jefferson\'s Masonry, multiple Masonic historians assert his membership at Charlottesville Lodge No. 90',
+            'His Enlightenment philosophy — natural rights, separation of church and state, universal brotherhood — aligned perfectly with Masonic ideals of his era',
+            'Jefferson\'s design for the University of Virginia (1819) incorporated neoclassical Masonic architectural symbolism',
+            'His correspondence with Masonic lodges and Masonic figures throughout his life suggests strong fraternal sympathies even if formal membership is debated'],
+     quote:''
+   }},
+  {id:'buchanan',type:'president',label:'James Buchanan',role:'15th President',years:'1857–61',x:1560,y:1400,socs:['freemason'],univ:null,
+   notes:{
+     summary:'Active Freemason in Lodge No. 43, Lancaster, PA. The only bachelor president. Presided helplessly over the secession crisis that led directly to the Civil War.',
+     facts:['Active member of Lodge No. 43 in Lancaster, Pennsylvania — one of the better-documented Masonic presidential memberships',
+            'His failure to act decisively as Southern states seceded is considered by many historians the greatest presidential failure in U.S. history',
+            'The only president to remain a bachelor, he lived with his niece Harriet Lane who served as White House hostess'],
+     quote:''
+   }},
+  // CIA
+  {id:'dulles_a',type:'intel',label:'Allen Dulles',role:'CIA Director',years:'1953–61',x:1820,y:1010,socs:['cia_network','cfr','skull_bones'],univ:'princeton',
+   notes:{
+     summary:'The most powerful CIA director in history. CFR president before becoming CIA director. Princeton alumnus. His 8-year tenure (longest in CIA history) involved coups in Iran and Guatemala, MKUltra, U-2 spy program, and Bay of Pigs. Fired by JFK. Then placed on the Warren Commission investigating JFK\'s assassination.',
+     facts:['CFR president 1946–50, then CIA Director 1953–61 — embodying the direct pipeline between these institutions',
+            'Operation Ajax (1953): overthrew Iranian PM Mossadegh, restoring the Shah. The CIA later admitted this was a "mistake" that directly contributed to the 1979 revolution',
+            'MKUltra (1953–73): covert CIA program conducting mind control experiments using LSD, hypnosis, and torture on unwitting American and Canadian subjects',
+            'Fired by JFK after the Bay of Pigs disaster. JFK reportedly said he wanted to "splinter the CIA into a thousand pieces and scatter it to the winds"',
+            'Placed on the Warren Commission (investigating JFK\'s assassination) by President Johnson — widely criticized as an irreconcilable conflict of interest',
+            'His brother John Foster Dulles was simultaneously Sec. of State — the only time brothers held both positions at once'],
+     quote:'"I don\'t see why we need to stand by and watch a country go communist due to the irresponsibility of its own people." — Allen Dulles, before the Chile coup'
+   }},
+  {id:'dulles_j',type:'intel',label:'John Foster Dulles',role:'Sec. of State',years:'1953–59',x:2000,y:910,socs:['cfr','skull_bones'],univ:'princeton',
+   notes:{
+     summary:'Princeton alumnus. CFR chairman. Brother of CIA Director Allen Dulles. As Sec. of State under Eisenhower, he pioneered "massive retaliation" and "brinkmanship" — threatening nuclear war to deter Soviet expansion. Authorized covert regime changes in Iran and Guatemala.',
+     facts:['With his brother Allen, simultaneously ran State Dept and CIA — an unprecedented concentration of foreign policy and intelligence power in one family',
+            '"Brinkmanship" doctrine: deliberately pushing situations to the verge of war to force Soviet concessions. Critics called it reckless; supporters credited it for avoiding WWIII',
+            'His law firm Sullivan & Cromwell had represented German companies in the 1930s, including IG Farben — creating controversial prewar connections',
+            'Died in office in 1959 from cancer — the only Sec. of State to die in office in the 20th century'],
+     quote:''
+   }},
+  {id:'helms',type:'intel',label:'Richard Helms',role:'CIA Director',years:'1966–73',x:2160,y:1060,socs:['cia_network','cfr'],univ:null,
+   notes:{
+     summary:'The only CIA director convicted of a crime while in office — lying to Congress (later pardoned by Carter). Ordered destruction of MKUltra files before the Church Committee could review them. CFR member. Ran covert operations in Vietnam, Chile, and elsewhere.',
+     facts:['Ordered shredding of MKUltra files in 1973, just before the Senate Church Committee began investigating CIA abuses — destroying the most complete record of Cold War domestic experimentation',
+            'Convicted in 1977 of lying to Congress about CIA involvement in the 1973 Chile coup. Fined $2,000 and given a two-year suspended sentence. His fellow CIA officers gave him a "hero\'s welcome" afterward',
+            'Helped plan Operation Condor: a U.S.-backed program supporting South American military dictatorships in assassinating and "disappearing" political opponents — estimated 60,000+ killed'],
+     quote:''
+   }},
+  {id:'colby',type:'intel',label:'William Colby',role:'CIA Director',years:'1973–76',x:1940,y:1300,socs:['cia_network'],univ:null,
+   notes:{
+     summary:'CIA Director who controversially cooperated with the 1975 Church Committee, revealing CIA assassination plots against foreign leaders, COINTELPRO, mail opening programs, and domestic surveillance. His cooperation made him an enemy within the intelligence community. Found dead in 1996 under disputed circumstances.',
+     facts:['His "Family Jewels" document dump to the Church Committee revealed CIA assassination plots against Castro, Lumumba, Trujillo, Diem, and others',
+            'Fired by Ford (reportedly at Kissinger and Cheney\'s insistence) for being too cooperative with Congressional oversight',
+            'Found dead in his canoe near his Maryland home in April 1996 — officially ruled an accidental drowning, though several investigators noted anomalies',
+            'His cooperation was seen as a betrayal by the CIA old guard — James Angleton reportedly called him "the worst" director in CIA history'],
+     quote:'"The Central Intelligence Agency owns everyone of any significance in the major media." — attributed to Colby'
+   }},
+  {id:'casey',type:'intel',label:'William Casey',role:'CIA Director',years:'1981–87',x:2210,y:1310,socs:['cia_network','cfr'],univ:null,
+   notes:{
+     summary:'CFR. CIA Director under Reagan. Revived covert operations after the Church Committee-era restrictions. Ran Iran-Contra from the CIA side. Died of brain cancer in May 1987, days before he was scheduled to testify to Congress about Iran-Contra.',
+     facts:['Iran-Contra: Casey orchestrated the CIA\'s role in selling weapons to Iran (against a congressional arms embargo) and diverting proceeds to Nicaraguan Contras (against Boland Amendment)',
+            'His death on May 6, 1987 — before scheduled Congressional testimony — was ruled natural causes. Bob Woodward claimed a deathbed interview; Casey\'s family disputed its accuracy',
+            'Under Casey, CIA operations expanded dramatically into Africa, Latin America, and Afghanistan — the most aggressive covert action period since the 1950s',
+            'He reportedly told Reagan "Mr. President, I will be your quarterback" — implying he saw himself running foreign policy as much as Sec. of State Shultz'],
+     quote:''
+   }},
+  {id:'bush_cia',type:'intel',label:'Bush Sr. (CIA Dir.)',role:'CIA Director',years:'1976–77',x:1780,y:1150,socs:['cia_network','skull_bones'],univ:'yale',
+   notes:{
+     summary:'See G.H.W. Bush profile. As CIA Director, his primary mission was to contain the damage from the Church Committee revelations and the Watergate fallout. He "restructured" the agency in ways that effectively buried records of his own earlier CIA involvement. The CIA\'s Langley headquarters bears his name.',
+     facts:['Served just 357 days as CIA Director — one of the shortest tenures — but used that time to purge officers who knew too much about previous covert operations',
+            'The Safari Club: during his tenure, Bush helped create an off-books consortium of foreign intelligence agencies (Saudi GID, Egyptian Mukhabarat, French SDECE) to run operations Congress had banned from the CIA',
+            'After Carter declined to keep him as director, Bush ran for president in 1980, losing to Reagan in the primaries before accepting the VP slot',
+            'Named the CIA headquarters "George Bush Center for Intelligence" in 1999 — his explicit legacy claim over the institution'],
+     quote:''
+   }},
+];
+
+// ── LOOKUPS ────────────────────────────────────────────────────────────────
+const byId={};
+[...societies,...universities,...people].forEach(n=>byId[n.id]=n);
+banks.forEach(bk=>byId[bk.id]=bk);
+
+// ── RENDER ────────────────────────────────────────────────────────────────
+const svgEl=document.getElementById('sv');
+const ndEl=document.getElementById('nd');
+svgEl.setAttribute('width',W);svgEl.setAttribute('height',H);
+
+function mkNode(n){
+  const d=document.createElement('div');
+  d.id='node-'+n.id;
+  d.dataset.id=n.id;
+  if(n.type==='society') d.className='node ns';
+  else if(n.type==='university') d.className='node nu';
+  else d.className=`node np ${n.type}`;
+  d.style.cssText=`left:${n.x}px;top:${n.y}px;z-index:${n.type==='society'?10:n.type==='university'?8:20};`;
+
+  if(n.type==='society'){
+    const sz=n.r*2;
+    d.innerHTML=`<div class="inn" style="width:${sz}px;height:${sz}px;background:radial-gradient(circle at 40% 35%,${n.color}ee,${n.color}55);">
+      <div class="ico">${n.ico}</div><div class="lbl">${n.label}</div><div class="sub">${n.sub}</div></div>`;
+  } else if(n.type==='university'){
+    d.innerHTML=`<div class="inn" style="width:${n.w}px;height:${n.h}px;">
+      <div class="ico">${n.ico}</div><div class="lbl">${n.label}</div><div class="sub">${n.sub}</div></div>`;
+  } else {
+    const bg=n.type==='president'?'rgba(28,20,7,.96)':n.type==='official'?'rgba(7,17,27,.96)':'rgba(22,7,7,.96)';
+    d.innerHTML=`<div class="inn" style="background:${bg};"><div class="nm">${n.label}</div><div class="rl">${n.role}</div><div class="yr">${n.years}</div></div>`;
+  }
+  d.addEventListener('click',e=>{e.stopPropagation();selectNode(n.id);});
+  ndEl.appendChild(d);
+}
+
+[...societies,...universities,...people].forEach(mkNode);
+
+// Bank nodes (diamond shape via rotated square)
+banks.forEach(bk=>{
+  const d=document.createElement('div');
+  d.id='node-'+bk.id;
+  d.dataset.id=bk.id;
+  d.className='node nb';
+  const dSize=Math.max(bk.w,bk.h)*1.05;
+  d.style.cssText=`left:${bk.x}px;top:${bk.y}px;z-index:12;`;
+  d.innerHTML=`<div class="inn" style="width:${dSize}px;height:${dSize}px;">
+    <div class="inn-inner">
+      <div class="ico">${bk.ico}</div>
+      <div class="lbl">${bk.label}</div>
+      <div class="sub">${bk.sub}</div>
+    </div></div>`;
+  d.addEventListener('click',e=>{e.stopPropagation();selectNode(bk.id);});
+  ndEl.appendChild(d);
+});
+
+// ── EDGES ─────────────────────────────────────────────────────────────────
+const edgeData=[];
+function q(x1,y1,x2,y2,b=.14){
+  const dx=x2-x1,dy=y2-y1;
+  return`M${x1},${y1} Q${(x1+x2)/2+dy*b},${(y1+y2)/2-dx*b} ${x2},${y2}`;
+}
+function buildEdges(){
+  let html='';
+  universities.forEach(u=>{
+    u.socs.forEach(sid=>{
+      const s=byId[sid];if(!s)return;
+      const eid=`e-${u.id}-${sid}`;
+      edgeData.push({id:eid,a:u.id,b:sid});
+      html+=`<path id="${eid}" d="${q(u.x,u.y,s.x,s.y,.10)}" stroke="rgba(74,170,112,.28)" stroke-width="1.2" fill="none" stroke-dasharray="5,5"/>`;
+    });
+  });
+  people.forEach(p=>{
+    p.socs.forEach(sid=>{
+      const s=byId[sid];if(!s)return;
+      const col=p.type==='president'?'rgba(201,168,76,':p.type==='official'?'rgba(122,173,204,':'rgba(204,122,122,';
+      const w=p.type==='president'?1.4:1;
+      const da=p.type==='intel'?'4,4':'none';
+      const eid=`e-${p.id}-${sid}`;
+      edgeData.push({id:eid,a:p.id,b:sid});
+      html+=`<path id="${eid}" d="${q(p.x,p.y,s.x,s.y)}" stroke="${col}.28)" stroke-width="${w}" fill="none" stroke-dasharray="${da}"/>`;
+    });
+    if(p.univ){
+      const u=byId[p.univ];if(!u)return;
+      const eid=`e-${p.id}-${p.univ}`;
+      edgeData.push({id:eid,a:p.id,b:p.univ});
+      html+=`<path id="${eid}" d="${q(p.x,p.y,u.x,u.y,-.07)}" stroke="rgba(74,170,112,.12)" stroke-width=".8" fill="none" stroke-dasharray="3,7"/>`;
+    }
+  });
+  // Bank → Society edges (purple dashed)
+  banks.forEach(bk=>{
+    bk.socs.forEach(sid=>{
+      const s=byId[sid];if(!s)return;
+      const eid=`e-${bk.id}-${sid}`;
+      edgeData.push({id:eid,a:bk.id,b:sid});
+      html+=`<path id="${eid}" d="${q(bk.x,bk.y,s.x,s.y,.12)}" stroke="rgba(160,112,204,.32)" stroke-width="1.5" fill="none" stroke-dasharray="6,5"/>`;
+    });
+    // Bank → Bank cross links
+    if(bk.id==='fed'){
+      ['bis','ny_fed','jekyll'].forEach(bid=>{
+        const tb=byId[bid];if(!tb)return;
+        const eid=`e-${bk.id}-${bid}`;
+        edgeData.push({id:eid,a:bk.id,b:bid});
+        html+=`<path id="${eid}" d="${q(bk.x,bk.y,tb.x,tb.y,.15)}" stroke="rgba(160,112,204,.25)" stroke-width="1.8" fill="none" stroke-dasharray="8,6"/>`;
+      });
+    }
+    if(bk.id==='bis'){
+      ['boe','ecb'].forEach(bid=>{
+        const tb=byId[bid];if(!tb)return;
+        const eid=`e-${bk.id}-${bid}`;
+        edgeData.push({id:eid,a:bk.id,b:bid});
+        html+=`<path id="${eid}" d="${q(bk.x,bk.y,tb.x,tb.y,.15)}" stroke="rgba(160,112,204,.25)" stroke-width="1.8" fill="none" stroke-dasharray="8,6"/>`;
+      });
+    }
+    if(bk.id==='jekyll'){
+      const fed=byId['fed'];if(fed){
+        const eid=`e-jekyll-fed2`;
+        edgeData.push({id:eid,a:'jekyll',b:'fed'});
+        html+=`<path id="${eid}" d="${q(bk.x,bk.y,fed.x,fed.y,.1)}" stroke="rgba(200,130,80,.45)" stroke-width="2" fill="none"/>`;
+      }
+    }
+  });
+  [['skull_bones','cfr'],['skull_bones','cia_network'],['bohemian','cfr'],
+   ['cfr','bilderberg'],['cfr','trilateral'],['bilderberg','trilateral'],
+   ['bohemian','bilderberg'],['freemason','cfr'],['scroll_key','skull_bones']
+  ].forEach(([a,b])=>{
+    const sa=byId[a],sb=byId[b];if(!sa||!sb)return;
+    const eid=`e-${a}-${b}`;
+    edgeData.push({id:eid,a,b});
+    html+=`<path id="${eid}" d="${q(sa.x,sa.y,sb.x,sb.y,.20)}" stroke="rgba(201,168,76,.10)" stroke-width="2" fill="none" stroke-dasharray="9,8"/>`;
+  });
+  svgEl.innerHTML=`<rect width="${W}" height="${H}" fill="transparent"/>${html}`;
+}
+buildEdges();
+
+// ── SELECTION ──────────────────────────────────────────────────────────────
+let selId=null;
+function selectNode(id){
+  if(selId===id){clearSel();return;}
+  selId=id;
+  const n=byId[id];
+  // find connected node ids
+  const connIds=new Set();
+  edgeData.forEach(e=>{
+    if(e.a===id)connIds.add(e.b);
+    if(e.b===id)connIds.add(e.a);
+  });
+  // style nodes
+  document.querySelectorAll('.node').forEach(el=>{
+    const nid=el.dataset.id;
+    el.classList.remove('sel','hi','dimmed');
+    if(nid===id) el.classList.add('sel');
+    else if(connIds.has(nid)) el.classList.add('hi');
+    else el.classList.add('dimmed');
+  });
+  // style edges
+  document.querySelectorAll('#sv path').forEach(el=>{
+    if(!el.id.startsWith('e-'))return;
+    const parts=el.id.split('-').slice(1);
+    const ea=parts.slice(0,-1).join('-'),eb=parts[parts.length-1];
+    // rebuild: edge connects id?
+    const related=edgeData.find(e=>e.id===el.id&&(e.a===id||e.b===id));
+    if(related){
+      el.style.stroke=n.type==='intel'?'rgba(204,122,122,.9)':n.type==='university'?'rgba(74,170,112,.9)':'rgba(201,168,76,.9)';
+      el.style.strokeWidth='2.5';
+      el.style.opacity='1';
+      el.style.strokeDasharray='none';
+      el.style.filter='drop-shadow(0 0 4px rgba(201,168,76,.6))';
+    } else {
+      el.style.opacity='.08';
+    }
+  });
+  openPanel(n,connIds);
+}
+
+function clearSel(){
+  selId=null;
+  document.querySelectorAll('.node').forEach(el=>el.classList.remove('sel','hi','dimmed'));
+  document.querySelectorAll('#sv path').forEach(el=>{
+    el.style.stroke='';el.style.strokeWidth='';el.style.opacity='';
+    el.style.strokeDasharray='';el.style.filter='';
+  });
+  document.getElementById('panel').classList.remove('open');
+}
+document.getElementById('cc').addEventListener('click',clearSel);
+
+// ── PANEL ────────────────────────────────────────────────────────────────
+function openPanel(n,connIds){
+  const ps=document.getElementById('panel-scroll');
+  const tagClass=n.type==='society'?'society':n.type==='university'?'university':n.type==='bank'?'bank':n.type;
+  const tagLabel=n.type==='society'?'Secret Society':n.type==='university'?'University · Feeder Hub':n.type==='bank'?'Central Bank':
+    n.type==='president'?'U.S. President':n.type==='official'?'Government Official':'Intelligence';
+
+  let html=`<span class="p-tag ${tagClass}">${tagLabel}</span>
+  <div class="p-name">${n.label}</div>
+  <div class="p-role">${n.role||n.sub||''}</div>`;
+
+  if(n.notes){
+    if(n.notes.summary){
+      html+=`<div class="p-section"><div class="p-section-title">Overview</div><div class="p-body">${n.notes.summary}</div></div>`;
+    }
+    if(n.notes.facts&&n.notes.facts.length){
+      html+=`<div class="p-section"><div class="p-section-title">Key Intelligence</div>`;
+      n.notes.facts.forEach(f=>{ html+=`<div class="p-fact">${f}</div>`; });
+      html+=`</div>`;
+    }
+    if(n.notes.quote){
+      html+=`<div class="p-quote">${n.notes.quote}</div>`;
+    }
+  }
+
+  // Connected nodes
+  const connArr=[...connIds].map(cid=>byId[cid]).filter(Boolean);
+  if(connArr.length){
+    html+=`<div class="p-conn-title">Connected Nodes (${connArr.length})</div><div class="conn-list">`;
+    connArr.forEach(cn=>{
+      const dotColor=cn.type==='society'?'#c9a84c':cn.type==='university'?'#4aaa70':cn.type==='bank'?'#a070cc':
+        cn.type==='president'?'#e8cc7a':cn.type==='official'?'#7aadcc':'#cc7a7a';
+      const shortDesc=cn.notes?(cn.notes.summary||'').slice(0,120)+'…':'';
+      html+=`<div class="conn-item" onclick="selectNode('${cn.id}')">
+        <div class="conn-dot" style="background:${dotColor}"></div>
+        <div><div class="conn-name">${cn.label}</div>
+        <div class="conn-note">${cn.role||cn.sub||''}</div>
+        ${shortDesc?`<div class="conn-note" style="margin-top:4px;opacity:.7">${shortDesc}</div>`:''}
+        </div></div>`;
+    });
+    html+=`</div>`;
+  }
+
+  ps.innerHTML=html;
+  document.getElementById('panel').classList.add('open');
+}
+
+// ── PAN & ZOOM ────────────────────────────────────────────────────────────
+let scale=.46,tx=-80,ty=-20,drag=false,lx,ly;
+const cont=document.getElementById('cc');
+function applyT(){document.getElementById('world').style.transform=`translate(${tx}px,${ty}px) scale(${scale})`;}
+applyT();
+cont.addEventListener('mousedown',e=>{if(e.target.closest('.node'))return;drag=true;lx=e.clientX;ly=e.clientY;document.body.classList.add('dragging');});
+window.addEventListener('mousemove',e=>{if(!drag)return;tx+=e.clientX-lx;ty+=e.clientY-ly;lx=e.clientX;ly=e.clientY;applyT();});
+window.addEventListener('mouseup',()=>{drag=false;document.body.classList.remove('dragging');});
+cont.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const d=e.deltaY>0?.9:1.1,r=cont.getBoundingClientRect();
+  const mx=e.clientX-r.left,my=e.clientY-r.top;
+  tx=mx-(mx-tx)*d;ty=my-(my-ty)*d;
+  scale=Math.max(.12,Math.min(3,scale*d));applyT();
+},{passive:false});
+let lt=null,ld=null;
+cont.addEventListener('touchstart',e=>{if(e.touches.length===1)lt={x:e.touches[0].clientX,y:e.touches[0].clientY};},{passive:true});
+cont.addEventListener('touchmove',e=>{
+  if(e.touches.length===1&&lt){tx+=e.touches[0].clientX-lt.x;ty+=e.touches[0].clientY-lt.y;lt={x:e.touches[0].clientX,y:e.touches[0].clientY};applyT();}
+  else if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(ld){scale=Math.max(.12,Math.min(3,scale*d/ld));applyT();}ld=d;}
+},{passive:true});
+cont.addEventListener('touchend',()=>{lt=null;ld=null;});
+function resetView(){scale=.46;tx=-80;ty=-20;applyT();}
+function zoomIn(){scale=Math.min(3,scale*1.2);applyT();}
+function zoomOut(){scale=Math.max(.12,scale/1.2);applyT();}
+</script>
+</body>
+</html>
